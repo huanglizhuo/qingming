@@ -1,0 +1,25 @@
+[
+  {"act": "stand", "u": 22924, "v": 434, "back": false, "flip": false, "fu": 22922, "fv": 508, "scale": 0.64},
+  {"act": "stand", "u": 22944, "v": 448, "back": false, "flip": true, "fu": 22943, "fv": 510, "scale": 0.34},
+  {"act": "stand", "u": 22664, "v": 420, "back": false, "flip": false, "fu": 22680, "fv": 498, "scale": 0.62},
+  {"act": "stand", "u": 22642, "v": 442, "back": false, "flip": true, "fu": 22697, "fv": 505, "scale": 0.45},
+  {"act": "pull", "u": 24012, "v": 458, "back": false, "flip": true, "fu": 24012, "fv": 518, "scale": 0.702, "style": "runner", "vr": 0},
+  {"act": "pull", "u": 23748, "v": 566, "back": false, "flip": true, "fu": 23748, "fv": 615, "scale": 0.598, "style": "runner", "vr": 1},
+  {"act": "pull", "u": 23866, "v": 555, "back": false, "flip": true, "fu": 23872, "fv": 608, "scale": 0.624, "style": "runner", "vr": 2},
+  {"act": "shoulder", "u": 24202, "v": 188, "back": false, "flip": false, "fu": 24200, "fv": 242, "scale": 0.624},
+  {"act": "ride", "u": 24264, "v": 186, "back": false, "flip": false, "fu": 24266, "fv": 265, "scale": 0.78, "style": "riderHorse", "kind": 1},
+  {"act": "walk", "u": 24340, "v": 246, "back": false, "flip": false, "fu": 24346, "fv": 296, "scale": 0.72},
+  {"act": "hook", "u": 24394, "v": 284, "back": false, "flip": false, "fu": 24398, "fv": 344, "scale": 0.72},
+  {"act": "walk", "u": 24314, "v": 358, "back": false, "flip": true, "fu": 24320, "fv": 426, "scale": 0.806, "style": "porter"},
+  {"act": "walk", "u": 24132, "v": 408, "back": false, "flip": false, "fu": 24124, "fv": 462, "scale": 0.728, "style": "bearer", "br": 0},
+  {"act": "walk", "u": 24254, "v": 364, "back": false, "flip": false, "fu": 24256, "fv": 448, "scale": 0.884, "style": "bearer", "br": 1},
+  {"act": "push", "u": 23322, "v": 766, "back": false, "flip": true, "fu": 23330, "fv": 868, "scale": 0.8},
+  {"act": "stand", "u": 23210, "v": 792, "back": false, "flip": false, "fu": 23210, "fv": 882, "scale": 0.55, "look": {"child": true, "hat": "bun"}},
+  
+  {"act": "walk", "u": 23482, "v": 1042, "back": false, "flip": true, "fu": 23484, "fv": 1174, "scale": 1.08, "style": "packman", "vr": 0},
+  {"act": "ride", "u": 23596, "v": 1032, "back": false, "flip": false, "fu": 23606, "fv": 1188, "scale": 1.24, "style": "riderDonkey", "kind": 1, "coat": 0},
+  {"act": "sack", "u": 23746, "v": 1104, "back": false, "flip": false, "fu": 23750, "fv": 1228, "scale": 1.08, "style": "packman", "vr": 1},
+  {"act": "ride", "u": 23904, "v": 1110, "back": false, "flip": false, "fu": 23896, "fv": 1276, "scale": 1.32, "style": "riderDonkey", "kind": 1, "coat": 1},
+  {"act": "offer", "u": 23986, "v": 1160, "back": false, "flip": true, "fu": 23988, "fv": 1290, "scale": 1.1, "look": {"hat": "bun", "top": "c", "long": true}},
+  {"act": "bend", "u": 24158, "v": 990, "back": false, "flip": false, "fu": 24158, "fv": 1076, "scale": 0.42}
+]

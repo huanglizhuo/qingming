@@ -1,0 +1,6 @@
+[
+  { "act": "stand", "u": 27080, "v": 602, "back": false, "flip": true, "scale": 0.54, "foot": 660 },
+  { "act": "stand", "u": 27102, "v": 620, "back": false, "flip": true, "scale": 0.42, "foot": 664 },
+  { "act": "walk", "u": 28505, "v": 526, "back": false, "flip": false, "scale": 0.625, "foot": 594, "yaw": -0.15, "man": true },
+  { "act": "walk", "u": 29112, "v": 668, "back": false, "flip": false, "scale": 0.88, "foot": 748, "lead": true }
+]

@@ -1,0 +1,19 @@
+{
+  "name": "qingming",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "assets": "tools/people.sh /tmp && tools/bl.sh tools/heads.py && tools/bl.sh tools/beasts.py && tools/bl.sh tools/build_scene.py && python3 tools/figures.py && python3 tools/textures.py && tools/bl.sh tools/textures.py && node tools/pack.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "meshoptimizer": "^1.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

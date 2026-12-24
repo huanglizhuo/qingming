@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>清明上河图 · 纸雕</title>
+<link rel="icon" href="data:,">
+<style>
+  /* every sign and label: 寒蝉正楷体, the characters in use only (tools/make_font.py) */
+  @font-face { font-family: "QM Kai"; src: url(./assets/fonts/qm-kai.woff2) format("woff2"); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cdbf9f; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  /* the controls of ui.js: matte paper like the position bar of scroll.js */
+  .qm { position: fixed; top: 12px; z-index: 10; font: 15px/1.5 "QM Kai", serif; color: #4a3d33; background: rgba(244,234,208,0.9); }
+  details.qm { left: 12px; max-width: calc(100vw - 120px); max-height: calc(100% - 80px); overflow: auto; padding: 6px 12px; border-radius: 10px; }
+  details.qm summary { cursor: pointer; }
+  details.qm dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 4px 0 2px; }
+  details.qm dt { color: #a33a24; }
+  details.qm dd { margin: 0; }
+  button.qm { right: 12px; border: 0; border-radius: 999px; padding: 6px 18px; font-size: 16px; cursor: pointer; }
+  button.qm[aria-pressed="true"] { background: #b8442c; color: #f7f0e2; }
+  button.qm-reset { top: 100px; }
+  .qm-motion { top: 56px; right: 12px; z-index: 9; display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 12px; border-radius: 999px; white-space: nowrap; }
+  .qm-motion span { margin-right: 4px; color: #a33a24; }
+  .qm-motion button { border: 0; border-radius: 999px; padding: 3px 10px; font: inherit; color: inherit; background: none; cursor: pointer; }
+  .qm-motion button[aria-pressed="true"] { background: #b8442c; color: #f7f0e2; }
+  @media (max-width: 600px) { .qm-motion { flex-direction: column; border-radius: 16px; padding: 4px 6px; } .qm-motion span { margin: 0; } button.qm-reset { top: 210px; } }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./" } }</script>
+</head>
+<body><script type="module" src="./scene.js"></script></body>
+</html>

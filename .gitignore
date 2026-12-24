@@ -1,0 +1,16 @@
+source/
+node_modules/
+dist/
+*.blend1
+shots
+archive
+vendor
+
+# generated or local only: Blender scenes, packed figures, renders (several files are over GitHub's 100 MB limit)
+.DS_Store
+__pycache__/
+data/*
+!data/*.json
+preview/
+paper/frames/
+paper/.claude/

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>清明上河图 · 虹桥</title><link rel="icon" href="data:,">
+<style>
+:root{--ink:#2f251e;--silk:#d9bb8b;--paper:#ecd9b4;--seal:#9c2f22;font-family:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif;color:var(--ink)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#b08a5a;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#paint{position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;max-width:none;display:none}
+#split{position:fixed;top:0;bottom:0;width:44px;margin-left:-22px;cursor:ew-resize;display:none;background:linear-gradient(var(--seal),var(--seal)) center/2px 100% no-repeat}
+#split:after{content:"原画 ‖ 重建";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;background:var(--seal);color:#f7e8ca;padding:6px 10px;font-size:14px}
+h1{position:fixed;left:22px;top:18px;margin:0;font-size:26px;font-weight:600;letter-spacing:.12em;pointer-events:none;background:var(--paper);border:1px solid #2f251e66;padding:8px 14px}
+h1 small{display:block;font-size:14px;font-weight:400;letter-spacing:.04em;margin-top:4px}
+button{font:inherit;font-size:16px;color:inherit;background:none;border:0;padding:10px 14px;min-height:44px;cursor:pointer}
+button:hover{background:#0001}button[aria-pressed=true]{background:var(--ink);color:var(--paper)}button:focus-visible{outline:2px solid var(--seal);outline-offset:-2px}
+nav{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;background:var(--paper);border:1px solid #2f251e66;max-width:calc(100vw - 16px);overflow-x:auto;white-space:nowrap}
+nav i{width:1px;background:#2f251e44;flex:none}
+#spots{position:fixed;right:18px;top:16px;display:flex;flex-direction:column;background:#ecd9b4e6;border:1px solid #2f251e44}
+#spots button{text-align:left}
+#hint{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);font-size:15px;text-align:center;background:var(--paper);padding:2px 10px;pointer-events:none;width:max-content;max-width:92vw}
+#card{position:fixed;left:22px;bottom:84px;width:min(320px,calc(100vw - 32px));background:var(--paper);border:1px solid #2f251e66;padding:14px 16px 12px}
+#card[hidden]{display:none}#card h2{margin:10px 0 4px;font-size:20px}#card p{margin:0;font-size:15px;line-height:1.6}#card em{font-style:normal;color:var(--seal);font-size:14px;margin-left:8px}
+#card canvas{position:static;width:100%;height:auto}#card button{position:absolute;right:0;top:0;background:var(--paper)}
+#go{position:fixed;right:20px;bottom:90px;width:72px;height:72px;background:var(--paper);border:1px solid #2f251e66;display:none;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--silk);font-size:20px;transition:opacity .6s}
+@media(max-width:700px){h1{font-size:20px;left:14px;top:12px}#spots{top:70px;right:8px}#spots button,nav button{font-size:15px;padding:8px 10px}nav{left:8px;right:8px;transform:none}#card{left:8px}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="虹桥三维场景"></canvas>
+<img id="paint" alt="清明上河图原画虹桥段">
+<div id="split" role="slider" aria-label="原画与重建分界" tabindex="0"></div>
+<h1>清明上河图 · 虹桥<small>北宋 张择端 · 三维重建样板</small></h1>
+<div id="spots"></div><div id="hint"></div>
+<div id="card" hidden><canvas width="600" height="380"></canvas><button aria-label="关闭">✕</button><h2></h2><p></p></div>
+<button id="go">前行</button>
+<nav><button data-m="scroll">画卷</button><button data-m="orbit">俯瞰</button><button data-m="walk">步行</button><i></i><button id="cmp" aria-pressed="false">原画对照</button><button id="sail" aria-pressed="false">放舟过桥</button></nav>
+<div id="load">展卷中…</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
