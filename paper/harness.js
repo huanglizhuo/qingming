@@ -175,7 +175,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
   const flags = { TEST: Q.has('test'), MOOD: Q.get('mood') || mood || 'day', WALK: Q.has('walk') || (play && !Q.has('still') && !Q.has('test')), DIAG: Q.get('diag') };
   flags.ROAM = flags.WALK || roam || Q.has('roam');    // the camera can go anywhere: every row prints at full quality
   if (Q.has('capture')) document.getElementById('hint')?.remove();
-  const filmed = Q.has('film') || Q.has('tour') || Q.has('capture'), SHARE = [0, 0.35, 1];
+  const filmed = Q.has('film') || Q.has('tour') || Q.has('cinema') || Q.has('capture'), SHARE = [0, 0.35, 1];
 
   // ---- renderer, the output frame, camera, paper ------------------------------------------------------------------
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });

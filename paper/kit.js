@@ -95,9 +95,9 @@ const dress = (look) => {
 };
 
 // ?seg and ?scroll, as against the bridge's own page (/ and ?film), which turns and stamps its cards as it was made
-const travelling = /[?&](seg|scroll|tour)\b/.test(location.search);
+const travelling = /[?&](seg|scroll|tour|cinema)\b/.test(location.search);
 // ?tour drops and rebuilds parts and must get the same frames: stamps live and die with their part (a cached one would skip the draws from K.rnd)
-const tour = /[?&]tour\b/.test(location.search);
+const tour = /[?&](tour|cinema)\b/.test(location.search);
 P2.INK.tight = true;   // every page: it halves the build, and a print stays within 3/255 of the full-sheet one
 const STAMPS = new Map();
 

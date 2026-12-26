@@ -1,12 +1,12 @@
 // ?tour: the boats' performance (haul, bridge passage, the boat drawing in at the inn) and small flights of swallows.
 // Every pose is a function of the film time T alone. Numbers and movers are film.js's and the segments' film()s.
 import { armUp } from './pieces.js';
-import { ss, curve, camAt, AIM_Y, HAUL, MAST_DOWN, PASSAGE, MAST_UP, INN_BOAT } from './tour-path.js';
+import { ss, curve } from './tour-path.js';
 
 const lerp = (a, b, k) => a + (b - a) * k, clamp01 = (x) => Math.min(1, Math.max(0, x));
 
-export default function boats(H, id, K) {
-  const own = { bridge, wharf, inn }[id]?.(H, K), birds = PASSES[id] && flock(H, PASSES[id]);
+export default function boats(H, id, K, { path }) {
+  const passes = (path.PASSES ?? PASSES)[id], own = { bridge, wharf, inn }[id]?.(H, K, path), birds = passes && flock(H, passes, path);
   return own || birds ? (T, dt) => { own?.(T, dt); birds?.(T, K.full); } : null;
 }
 
@@ -14,13 +14,13 @@ export default function boats(H, id, K) {
 // film.js's searched way, [x, z, yaw] at s = 0, 2 .. 10
 const PATH = [[13.38, 4.73, -0.42], [8.5, 2.88, -0.55], [5.55, 0.93, -0.7], [1.13, -2.63, -0.73], [-2.9, -7.3, -0.48], [-9.4, -11.5, 0.05]];
 const along = PATH[0].map((_, i) => curve(PATH.map((_, j) => j * 2), PATH.map((k) => k[i])));
-// gets under way gently, keeps way on under the arch, glides to rest in the far reach as the mast is going up
-const END = PASSAGE[1] + 2;
-export const sOf = (T) => { const x = clamp01((T - PASSAGE[0]) / (END - PASSAGE[0])); return 10 * (0.5 * x * (1 - x) * (1 - x) + x * x * (3 - 2 * x)); };
 const settle = (tau) => (tau > 0 ? 0.07 * Math.exp(-1.8 * tau) * (1 - Math.cos(7 * tau)) : 0);
-const mastAt = (T) => (T < MAST_UP[0] ? Math.PI / 2 * (1 - ss(...MAST_DOWN, T)) + settle(T - MAST_DOWN[1]) : Math.PI / 2 * ss(...MAST_UP, T));
 
-function bridge(H, K) {
+function bridge(H, K, { MAST_DOWN, PASSAGE, MAST_UP, CROWD }) {
+  // gets under way gently, keeps way on under the arch, glides to rest in the far reach as the mast is going up
+  const END = PASSAGE[1] + 2, [shout, hush] = CROWD ?? [MAST_DOWN[0] - 9, PASSAGE[1] + 2];
+  const sOf = (T) => { const x = clamp01((T - PASSAGE[0]) / (END - PASSAGE[0])); return 10 * (0.5 * x * (1 - x) * (1 - x) + x * x * (3 - 2 * x)); };
+  const mastAt = (T) => (T < MAST_UP[0] ? Math.PI / 2 * (1 - ss(...MAST_DOWN, T)) + settle(T - MAST_DOWN[1]) : Math.PI / 2 * ss(...MAST_UP, T));
   const { THREE } = H, R = K.ref, { ship, mast, bridgeLocal } = R;
   const shipH = H.hinges.find((h) => h.pivot.children[0] === ship);
   // the far-bank vane pole stands back a step, clear of the stays as the mast goes up again
@@ -45,7 +45,7 @@ function bridge(H, K) {
     mast.userData.setAngle(mastAt(T));
     const during = (a, b) => ss(a - 0.5, a + 0.5, T) * (1 - ss(b - 0.5, b + 0.5, T));
     const hauling = during(MAST_DOWN[0], MAST_DOWN[1] + 0.8) + during(MAST_UP[0], MAST_UP[1]);   // harder while the mast moves
-    const busy = 1 - ss(END - 1, END + 2, T), going = ss(MAST_DOWN[0] - 9, MAST_DOWN[0] - 7, T) * (1 - ss(PASSAGE[1] - 2, PASSAGE[1] + 2, T));
+    const busy = 1 - ss(END - 1, END + 2, T), going = ss(shout, shout + 2, T) * (1 - ss(hush - 4, hush, T));
     for (const { h, lean, arm, ph } of wavers) { lean(going * 0.07 * Math.sin(T * 3.25 + ph)); if (arm) arm.rotation.z = going * (0.1 + 0.32 * Math.sin(T * 6.5 + ph)) * (h.flip ? -1 : 1); }
     ship.updateWorldMatrix(true, true);
     crew.forEach((h, i) => {
@@ -62,7 +62,7 @@ function bridge(H, K) {
 // The trackers are flat cards, so they walk as paper does: a card stands planted, then lifts, rocks forward and is set
 // down one stride on. It only moves while off the ground, so no foot slides.
 const STRIDES = 8, PLANT = 0.3;
-function wharf(H, K) {
+function wharf(H, K, { HAUL, TOW }) {
   const { THREE } = H, { great, mast, mastH, trackers, lines, setHaul } = K.ref, { full } = K;
   const HX = full(18890, 900)[0] - full(18620, 900)[0], HZ = full(18890, 900)[1] - full(18620, 900)[1];
   const X = new THREE.Vector3(1, 0, 0), A = new THREE.Vector3(), B = new THREE.Vector3(), M = new THREE.Vector3(), d = new THREE.Vector3();
@@ -78,7 +78,8 @@ function wharf(H, K) {
     trackers.forEach((q, i) => {
       const u = haul * STRIDES + ((i * 0.23) % 1) * Math.sin(Math.PI * haul), n = Math.floor(u), f = clamp01((u - n - PLANT) / (1 - PLANT));
       const at = 1 - (n + f * f * (3 - 2 * f)) / STRIDES, up = Math.sin(Math.PI * f);
-      q.h.group.position.set(q.x + HX * at, 0.02 + 0.18 * up, q.z + HZ * at);
+      const way = TOW ? at * TOW[0] + TOW[1] : at;
+      q.h.group.position.set(q.x + HX * way, 0.02 + 0.18 * up, q.z + HZ * way);
       q.h.group.rotation.z = 0.09 * up;
     });
     // the line again, to where they stand now, whole. It shows whenever they stand: the player folds the great boat once
@@ -98,7 +99,7 @@ function wharf(H, K) {
 }
 
 // ---- the boat drawing in behind the inn (inn.js film()) ---------------------------------------------------------------
-function inn(H, K) {
+function inn(H, K, { INN_BOAT }) {
   const { full } = K, { waver } = K.ref.inn.pivot.children[0].userData, arm = waver.userData.arm, u1 = K.ref.boat;
   const way = [full(12028, 300), full(12360, 390), full(12265, 590)], yaw0 = u1.yaw, yaw1 = Math.atan2(full(11000, 700)[1] - full(12000, 700)[1], 1000);
   const [t0, t1] = INN_BOAT;
@@ -115,7 +116,7 @@ function inn(H, K) {
 // ---- swallows (film.js's flock) ---------------------------------------------------------------------------------------
 // per part, [from, to, height, units beyond the lens's target]: high in the frame, clear of what is being looked at
 const PASSES = { country: [18.5, 27.5, 9, 1], wharf: [62.5, 71, 10, 1], bridge: [117.5, 126, 11, 2], gate: [169.5, 178, 8.5, 1] };
-function flock(H, [a, b, height, back]) {
+function flock(H, [a, b, height, back], { camAt, AIM_Y }) {
   const { THREE } = H, g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: '#35302c', side: THREE.DoubleSide });
   const wing = (s) => { const sh = new THREE.Shape([[0.55, 0], [0.1, s * 0.35], [-0.35, s * 1.25], [-0.2, s * 0.3], [-0.75, s * 0.28], [-0.45, 0]].map(([x, y]) => new THREE.Vector2(x, y))); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), mat); m.castShadow = true; return m; };
   const birds = [[0, 0, 0], [-2.2, 0.5, 1.4], [-3.4, -0.3, -1.1], [-5.6, 0.8, 0.5], [-6.3, 0.1, -2.3]].map(([x, y, z], i) => { const b = new THREE.Group(), l = wing(1), r = wing(-1); b.add(l, r); b.position.set(x, y, z); g.add(b); return { b, l, r, y, i }; });

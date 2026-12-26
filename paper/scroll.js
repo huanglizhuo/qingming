@@ -14,6 +14,7 @@ const LOAD = 4500, DROP = 6500;          // a part is built within LOAD px of th
 const SEEN = 1300, NEAR = 2000;          // px from the middle of the view: a part within SEEN is about to be seen; pieces
                                          // within NEAR may be in sight, so they move; beyond, they are simply there
 const BUDGET = 12, HURRY = 18;           // ms of building a frame; HURRY when the part is about to be seen
+const STROLL = 4, DUE = 2500;            // 漫步: STROLL ms a frame, so the stroll stays smooth, while nothing within DUE px is unbuilt
 
 const S = await Promise.all(IDS.map(async (id, index) => ({ ...(await import(`./segments/${id}.js`)).default, index, state: 'out', hinges: [], objects: [], stats: null })));
 // the camera's path: through every part's home [X, Y]. A part may give its own `path` for the travel instead:
@@ -66,19 +67,27 @@ const eye = (X, v, o = HOME) => {
   return v.set(tx + Math.sin(a) * flat, 2.6 + Math.sin(pitch * rad) * dist * o.zoom, tz + Math.cos(a) * flat);
 };
 let hazed = 1, sharp;
+/** haze and sharp band for a view `zoom` times the part's distance, `steep` times its tan(pitch) */
+const lens = (c, zoom, steep) => {
+  if (zoom !== hazed) { hazed = zoom; c.post.o.hazeStart = LENS.hazeStart * hazed; c.post.o.hazeEnd = LENS.hazeEnd * hazed; c.post.apply(); }   // the haze keeps its place in the frame
+  // the lens's sharp band is a share of the focus distance, and narrower the steeper it looks: widened to match, or a
+  // close or steep view is blurred all over
+  sharp ??= [c.post.o.focusBand, c.post.o.ramp];
+  const deep = Math.min(5, Math.max(1, 1 / zoom) * Math.max(1, steep));
+  c.post.o.focusBand = sharp[0] * deep; c.post.o.ramp = sharp[1] * deep;
+};
+/** the key light's shadow follows what is looked at */
+const light = (c) => { if (Math.hypot(c.target.x - lit.x, c.target.z - lit.z) > 2) { lit.x = c.target.x; lit.z = c.target.z; fitShadow(c.lights, c.target); } };
+let walking = null;          // 漫步 (walk.js), loaded when first asked for; it takes the camera while it is on
 H.setCameraController((t, dt, c) => {
+  if (walking?.camera(c, dt)) return light(c);
   const k = 1 - Math.exp(-dt * 5);
   x += (goal - x) * k;
   for (const i in view) view[i] = Math.abs(own[i] - view[i]) < TINY[i] ? own[i] : view[i] + (own[i] - view[i]) * k;
   const [tx, tz] = spot(x, view);
   c.target.set(tx, 2.6, tz); eye(x, c.camera.position, view); c.camera.lookAt(c.target); c.setFocus(tx, 2.6, tz + 0.6);
-  if (view.zoom !== hazed) { hazed = view.zoom; c.post.o.hazeStart = LENS.hazeStart * hazed; c.post.o.hazeEnd = LENS.hazeEnd * hazed; c.post.apply(); }   // the haze keeps its place in the frame
-  // the lens's sharp band is a share of the focus distance, and narrower the steeper it looks: widened to match, or a
-  // close or steep view is blurred all over
-  sharp ??= [c.post.o.focusBand, c.post.o.ramp];
-  const deep = Math.min(5, Math.max(1, 1 / view.zoom) * Math.max(1, Math.tan(pitchAt(x, view) * rad) / Math.tan(viewAt(x).pitch * rad)));
-  c.post.o.focusBand = sharp[0] * deep; c.post.o.ramp = sharp[1] * deep;
-  if (Math.hypot(tx - lit.x, tz - lit.z) > 2) { lit.x = tx; lit.z = tz; fitShadow(c.lights, c.target); }
+  lens(c, view.zoom, Math.tan(pitchAt(x, view) * rad) / Math.tan(viewAt(x).pitch * rad));
+  light(c);
 });
 
 // ---- parts: fetch, ground, build in slices, dispose --------------------------------------------------------------------
@@ -104,7 +113,8 @@ function slice(s) {
   // First build() runs through, only cutting: each print goes on s.jobs. Then the prints are inked one at a time. An
   // object stays hidden until every print queued before it was made is done. (No initTexture for the cards: a print is
   // uploaded when it is first seen, so what is never seen takes no GPU memory)
-  const budget = away(s, x) < SEEN ? HURRY : BUDGET;
+  const ease = walking?.on && !S.some((p) => p.state !== 'in' && away(p, x) < DUE);   // the stroll is slow: parts start far ahead of it
+  const budget = ease ? STROLL : away(s, x) < SEEN ? HURRY : BUDGET;
   keep.copy(H.camera.position); eye((s.home || [(s.x[0] + s.x[1]) / 2])[0], H.camera.position);   // pieces turn to the part's own view
   do {
     const a = performance.now();
@@ -253,6 +263,32 @@ const names = S.map((s, i) => {
   bar.appendChild(b); return b;
 });
 if (!new URLSearchParams(location.search).has('capture')) { document.body.appendChild(bar); document.getElementById('hint')?.remove(); }
+
+// ---- 漫步 -------------------------------------------------------------------------------------------------------------
+async function enter(dir, X) {
+  const mode = await import('./walk.js');
+  walking ??= mode.walk({ H, S, PATH, bar, viewAt, lens, left: (X) => along(LEFT, X), K: (id) => S.find((s) => s.id === id)?.K,
+    followX(X) { x = goal = clampX(X); }, unfold() { if (folded) fold(false); Object.assign(own, HOME); Object.assign(view, HOME); reset.hidden = true; },
+    normal: () => ({ target: new H.THREE.Vector3(spot(x, view)[0], 2.6, spot(x, view)[1]), eye: eye(x, new H.THREE.Vector3(), view) }) });
+  shut(); walking.start(dir, X);
+}
+const stride = document.createElement('button'), menu = document.createElement('div');
+stride.type = 'button'; stride.className = 'qm qm-walk'; stride.textContent = '漫步'; stride.setAttribute('aria-expanded', false);
+menu.className = 'qm qm-menu'; menu.hidden = true; menu.setAttribute('role', 'group'); menu.setAttribute('aria-label', '漫步');
+const shut = () => { menu.hidden = true; stride.setAttribute('aria-expanded', false); };
+addEventListener('pointerdown', (e) => { if (e.target !== stride && !menu.contains(e.target)) shut(); }, true);
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && !menu.hidden) { shut(); stride.focus(); } });
+menu.innerHTML = '<button type="button">进城</button><button type="button">出城</button><button type="button">从这里开始</button>';
+stride.onclick = (e) => {
+  menu.hidden = !menu.hidden; stride.setAttribute('aria-expanded', !menu.hidden);
+  if (!menu.hidden && !e.detail) menu.firstChild.focus(); else stride.blur();   // by keyboard the focus goes in
+};
+[...menu.children].forEach((b, i) => { b.onclick = () => { b.blur(); H.sound.unlock(); shut(); enter(i === 1 ? 'out' : 'in', i === 2 ? x : undefined); }; });
+const asks = new URLSearchParams(location.search);
+if (!['capture', 'tour', 'film'].some((k) => asks.has(k))) {
+  document.body.append(stride, menu);
+  if (asks.has('stroll')) enter(asks.get('stroll'), asked || undefined);
+}
 let current = -1;
 function mark() {
   const i = S.findIndex((s) => x < s.x[1]), n = i < 0 ? S.length - 1 : i;

@@ -1,14 +1,16 @@
 /* ?tour: the player of the film of the whole scroll. The storyboard is tour-path.js; the parts of the world are built
    synchronously inside the step that needs them and thrown away when far, so the fixed clock gives the same frames every
-   run. &from=SEC starts the clock there (stills, previews). Test hook: window.__tour. */
+   run. &from=SEC starts the clock there (stills, previews). Test hook: window.__tour.
+   ?cinema plays another film with it: cinema.js leaves its path and its own rules (R) in globalThis.__film. */
 import { createHarness } from './harness.js';
 import { fitShadow } from './lib/paperkit-3d.js';
 import { polarCameraPos } from './lib/paper-motion.js';
 import { renderScoreOffline } from './lib/paper-music.js';
 import { C } from './pieces.js';
 import { kit, full, toPainting, LIGHT, LENS, loadSegment, groundTiles, beyond, disposeObject } from './kit.js';
-import * as path from './tour-path.js';
 
+const R = globalThis.__film ?? {};
+const path = R.path ?? await import('./tour-path.js');
 const { camAt, timeAt, ss, DURATION, FOV, AIM_Y, FOLD_UP, FOLD_DOWN } = path;
 const IDS = ['city', 'gate', 'street', 'inn', 'bridge', 'wharf', 'village', 'country'];   // left to right
 const LOAD = 4500, DROP = 6500;   // a part is built within LOAD px of the lens and thrown away beyond DROP
@@ -22,7 +24,7 @@ const S = await Promise.all(IDS.map(async (id, index) => {
   return s;
 }));
 const optional = (file) => import(file).catch((e) => { console.error(file, e); return {}; });
-const [boats, folk, score] = await Promise.all(['./tour-boats.js', './tour-folk.js', './tour-score.js'].map(optional));
+const [boats, folk, score] = await Promise.all(['./tour-boats.js', './tour-folk.js', R.path ? './cinema-score.js' : './tour-score.js'].map(optional));
 
 const FROM = Math.max(0, Number(new URLSearchParams(location.search).get('from')) || 0);
 let T = FROM, flapAt = -1;
@@ -30,13 +32,14 @@ let T = FROM, flapAt = -1;
 const rad = Math.PI / 180;
 /** the camera position and target at film time t */
 function lens(t) {
+  if (R.lens) return R.lens(t);
   const c = camAt(t), [x, z] = full(c.X, c.Y), target = [x, AIM_Y, z];
   const drift = 0.12 * ss(0, 6, t) * ss(0, 6, DURATION - t);
   return { c, target, pos: polarCameraPos({ target, azim: c.yaw * rad, pitchDeg: c.pitch, dist: c.dist, time: t, drift }) };
 }
 
 const first = lens(0);   // whatever from= is: the harness takes its bounds, and so the height a piece stands at, from this view
-const H = createHarness({ ground: C.page, view: { pitch: first.c.pitch, dist: first.c.dist, fov: FOV, yaw: first.c.yaw, target: first.target },
+const H = createHarness({ ground: C.page, view: { pitch: first.c.pitch, dist: first.c.dist, fov: FOV, yaw: first.c.yaw, target: first.target, ...R.view },
   bounds: { x0: -470, x1: 470, z0: -110, z1: 110 }, roam: true, focus: first.target, autoOpen: false, light: LIGHT, lens: LENS });
 beyond(H);
 document.getElementById('hint')?.remove();
@@ -50,7 +53,8 @@ function build(s) {
   const had = new Set(H.scene.children), h0 = H.hinges.length;
   H.seedByPlace(1000 * (s.index + 1));
   keep.copy(H.camera.position);
-  H.camera.position.fromArray(lens(timeAt(s.home?.[0] ?? (s.x[0] + s.x[1]) / 2)).pos);   // pieces turn to the film's own view of the part
+  H.camera.position.fromArray(R.home ? R.home(s) : lens(path.timeAt(s.home?.[0] ?? (s.x[0] + s.x[1]) / 2)).pos);   // pieces turn to the film's own view of the part
+  const done = R.turn?.(H);
   const strip = new H.THREE.Group();
   for (const tile of groundTiles(H, s, s.data.art, { ppu: 22, index: s.index })) strip.add(tile);
   H.scene.add(strip);
@@ -72,6 +76,7 @@ function build(s) {
   const tour = { path, part: s };
   s.steps = [folk, boats].map((m) => { try { return m.default?.(H, s.id, s.K, tour); } catch (e) { console.error(e); return null; } }).filter(Boolean);
   claim();   // the cast's own pieces
+  done?.();
   s.objects = H.scene.children.filter((o) => !had.has(o));
   s.in = true;
 }
@@ -85,7 +90,7 @@ function drop(s) {
 
 // ---- folding: a function of film time alone ----------------------------------------------------------------------------
 const clamp01 = (k) => Math.min(1, Math.max(0, k));
-const openX = camAt(FOLD_UP[0]).X, endX = camAt(DURATION).X;
+const openX = camAt(FOLD_UP[0]).X, endX = camAt(DURATION).X;   // (the tour's own wanted())
 /** has its right side come in at the left edge of the frame? (eye = the lens at T, a 16:9 frame) */
 function seen(h, dist) {
   v3.copy(h.mid).applyMatrix4(eye.matrixWorldInverse);
@@ -116,17 +121,18 @@ function update(jump, dt = 0) {
   eye.position.fromArray(v.pos); eye.lookAt(...v.target); eye.updateMatrixWorld();
   const fresh = new Set();
   for (const s of S) {
-    if (!s.in && away(s, cam.X) < LOAD) { build(s); fresh.add(s); }
-    else if (s.in && away(s, cam.X) > DROP) drop(s);
+    if (!s.in && (R.need ? R.need(s, T) : away(s, cam.X) < LOAD)) { build(s); fresh.add(s); }
+    else if (s.in && (R.keep ? !R.keep(s, T) : away(s, cam.X) > DROP)) drop(s);
   }
   for (const s of S) {
     if (!s.in) continue;
+    const settle = R.need && fresh.has(s);
     for (const h of s.hinges) {
       if (h.own) continue;
       if (fresh.has(s)) h.want = 0;
-      const want = wanted(h, T, cam);
+      const want = (R.wanted ?? wanted)(h, T, cam);
       if (fresh.has(s)) { h.out = 0; h.y0 = h.group.position.y; }
-      if (jump && fresh.has(s)) { h.want = want; h.reset(want); h.group.visible = !!want; h.out = want; continue; }
+      if ((jump || R.need) && fresh.has(s)) { h.want = want; h.reset(want); h.group.visible = !!want; h.out = want; continue; }
       soak(h, want, dt);
       if (want === h.want) continue;
       h.want = want; h.set(want, want ? SOAK + h.jit * 8 : h.jit * 4);
@@ -136,6 +142,8 @@ function update(jump, dt = 0) {
         const e = window.__papercraft?.flapEvents.at(-1); if (e && FROM) e.t -= FROM;   // the log keeps clip time
       }
     }
+    // a cut film builds a part in view: what follows a hinge at its own pace (city's scaffold) is there at once
+    if (settle) for (const f of s.K.steps) f(T, 10);
   }
 }
 
@@ -148,18 +156,23 @@ let blur = null;
 H.setCameraController((_t, dt, c) => {
   const v = lens(T);
   c.target.fromArray(v.target); c.camera.position.fromArray(v.pos); c.camera.lookAt(c.target); c.setFocus(...v.target);
+  if (R.look) R.look(T, v, c, fitShadow); else follow(v, c);
+  for (const s of S) for (const step of s.steps) step(T, dt);
+});
+
+/** the tour's blur and shadow box */
+function follow(v, c) {
   blur ??= c.post.o.maxBlur; c.post.o.maxBlur = blur * v.c.blur;
   // a low lens sees far past its target and little before it, so the shadow box (100 units) sits ahead of the target.
   // Snapped to a 2-unit grid: the same box however t was reached
   const ahead = 20 * clamp01((50 - v.c.pitch) / 25), yaw = v.c.yaw * rad;
   at.set(Math.round((v.target[0] - Math.sin(yaw) * ahead) / 2) * 2, AIM_Y, Math.round((v.target[2] - Math.cos(yaw) * ahead) / 2) * 2);
   if (!lit.equals(at)) fitShadow(c.lights, lit.copy(at));
-  for (const s of S) for (const step of s.steps) step(T, dt);
-});
+}
 
 H.onRestart(() => {
   for (const s of S) if (s.in) drop(s);
-  T = FROM; flapAt = -1; lit.set(1e9, 0, 0);
+  T = FROM; flapAt = -1; lit.set(1e9, 0, 0); R.reset?.();
   update(FROM > 0);
 });
 

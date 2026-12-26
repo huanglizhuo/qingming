@@ -1046,28 +1046,44 @@ export function scallopTiles(P, region, { color, rows = 5 } = {}) {
  */
 export function fromDrawing(draw, { w = 2, h = 2, res = 80, simplify = 0.8, name = '' } = {}) {
   const pad = 2, W = Math.ceil(w * res) + pad * 2, H = Math.ceil(h * res) + pad * 2;
+  // the traced border (pixels) -> units
+  const units = (px) => px.map(([x, y]) => [(x + 0.5 - pad) / res - w / 2, (H - pad - (y + 0.5)) / res]).map(([x, y]) => [x, Math.abs(y) < 1.5 / res ? 0 : y]);
+  const set = (g) => { g.setTransform(res, 0, 0, -res, pad + (w / 2) * res, H - pad); g.fillStyle = '#000'; };
+  let key = null, paint = draw;
+  if (OUTLINES.table) {
+    const asked = record(draw, set);
+    paint = asked.replay;   // draw() has run: a miss repeats its calls, not the function (random draws, part lists)
+    if (asked.text !== null) key = hash(`${w} ${h} ${res} ${simplify} ${asked.text}`);
+    const known = key && OUTLINES.table[key];
+    if (known) {   // stored as steps from point to point
+      let x = 0, y = 0;
+      return units(Array.from({ length: known.length / 2 }, (_, i) => [x += known[2 * i], y += known[2 * i + 1]]));
+    }
+  }
+  const keep = (px) => { if (key) OUTLINES.missed.set(key, px); return units(px); };
   const c = makeCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
-  g.setTransform(res, 0, 0, -res, pad + (w / 2) * res, H - pad);
-  g.fillStyle = '#000';
-  draw(g);
-  const d = g.getImageData(0, 0, W, H).data, inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] > 127;
+  set(g);
+  paint(g);
+  const d = g.getImageData(0, 0, W, H).data, solid = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) solid[i] = d[i * 4 + 3] > 127;
+  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H && solid[y * W + x] === 1;
   // one cut = one connected piece: label the parts, keep the LARGEST (a stray puff or a loose leg must never cost the
   // body), warn with the drawing's name and the dropped share; overlap the parts, or make them separate cards
-  const lab = new Int32Array(W * H); let best = 0, bestN = 0, all = 0, nLab = 0, sx = -1, sy = -1;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (!inside(x, y) || lab[y * W + x]) continue;
-    nLab++; let n = 0, top = y * W + x; const stack = [top]; lab[top] = nLab;
-    while (stack.length) {
-      const p = stack.pop(), px = p % W, py = (p - px) / W; n++;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-        const nx = px + dx, ny = py + dy, q = ny * W + nx;
-        if (inside(nx, ny) && !lab[q]) { lab[q] = nLab; stack.push(q); if (q < top) top = q; }
+  const lab = new Int32Array(W * H), stack = new Int32Array(W * H); let best = 0, bestN = 0, all = 0, nLab = 0, sx = -1, sy = -1;
+  for (let s = 0; s < W * H; s++) {   // row by row: the first pixel met of a part is its top left one
+    if (!solid[s] || lab[s]) continue;
+    lab[s] = ++nLab; stack[0] = s;
+    let n = 0, top = 1;
+    while (top) {
+      const p = stack[--top], px = p % W, py = (p - px) / W; n++;
+      for (let y = py > 0 ? py - 1 : 0, y1 = py < H - 1 ? py + 1 : py; y <= y1; y++) {
+        for (let q = y * W + (px > 0 ? px - 1 : 0), end = y * W + (px < W - 1 ? px + 1 : px); q <= end; q++) if (solid[q] && !lab[q]) { lab[q] = nLab; stack[top++] = q; }
       }
     }
     all += n;
-    if (n > bestN) { bestN = n; best = nLab; sx = top % W; sy = (top - sx) / W; }
+    if (n > bestN) { bestN = n; best = nLab; sx = s % W; sy = (s - sx) / W; }
   }
-  if (sx < 0) return [];
+  if (sx < 0) return keep([]);
   { // a drawing that runs off its w x h box is cut off silently: say so
     let edge = 0;
     for (let i = 0; i < W; i++) edge += (inside(i, 0) ? 1 : 0) + (inside(i, H - 1) ? 1 : 0);
@@ -1100,7 +1116,43 @@ export function fromDrawing(draw, { w = 2, h = 2, res = 80, simplify = 0.8, name
   let far = 0, fd = -1;
   for (let i = 0; i < out.length; i++) { const dd = (out[i][0] - sx) ** 2 + (out[i][1] - sy) ** 2; if (dd > fd) { fd = dd; far = i; } }
   const simp = [...rdp(out.slice(0, far + 1), simplify).slice(0, -1), ...rdp(out.slice(far), simplify)];
-  return simp.slice(0, -1).map(([x, y]) => [(x + 0.5 - pad) / res - w / 2, (H - pad - (y + 0.5)) / res]).map(([x, y]) => [x, Math.abs(y) < 1.5 / res ? 0 : y]);
+  return keep(simp.slice(0, -1));
+}
+
+// ---- outlines computed ahead (tools/make_outlines.py): the same tracing, looked up by what draw() asked of the canvas.
+// No file, not yet loaded, or a drawing that has changed: traced here as ever
+export const OUTLINES = { table: null, missed: new Map() };
+if (typeof document !== 'undefined') {
+  globalThis.__outlines = OUTLINES;   // for the tool and for tests
+  fetch(new URL('../assets/outlines.json', import.meta.url)).then((r) => (r.ok ? r.json() : null)).then((t) => { OUTLINES.table = t; }).catch(() => {});
+}
+
+// run draw on a 1 x 1 canvas (real transforms, next to no pixels) and take down every call and setting. text: the same
+// as a string, null if it holds what a string cannot say (a gradient, a path, an image, a font's glyphs)
+let probe = null;
+function record(draw, set) {
+  probe ||= makeCanvas(1, 1);
+  probe.width = 1;   // back to a fresh context
+  const g = probe.getContext('2d'), calls = [];
+  let plain = true, text = '';
+  const note = (k, v) => {
+    if (/^(fillText|strokeText|canvas)$/.test(k) || (Array.isArray(v) ? v : [v]).some((a) => a !== null && typeof a === 'object' && !Array.isArray(a))) plain = false;
+    if (plain) text += `${k} ${v};`;
+  };
+  set(g);
+  draw(new Proxy(g, {
+    get(t, k) { const v = t[k]; if (k === 'canvas') note(k); return typeof v !== 'function' ? v : (...a) => { calls.push([k, a]); note(k, a); return t[k](...a); }; },
+    set(t, k, v) { t[k] = v; calls.push([k, v, true]); note(k, v); return true; },
+  }));
+  return { text: plain ? text : null, replay: (to) => { for (const [k, v, isSet] of calls) if (isSet) to[k] = v; else to[k](...v); } };
+}
+// 53 bits of a string (cyrb53)
+function hash(s) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
 /**

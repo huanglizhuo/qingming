@@ -1,6 +1,6 @@
 /* 清明上河图 · 纸雕: the entry. No query (or ?scroll, ?at=<X>): the whole painting as one world (scroll.js). ?tour: the
    guided tour. ?seg=<name>: one part alone (segments/<name>.js), &film: its 10 s clip (&film=<mode> for a part with more
-   than one); ?film without seg is the 虹桥's. */
+   than one); ?film without seg is the 虹桥's. ?cinema: the film in 25 shots (cinema.js). */
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { createHarness } from './harness.js';
 import { C } from './pieces.js';
@@ -13,6 +13,7 @@ const q = new URLSearchParams(location.search);
 // signs are drawn on canvas: their font has to be there before the first print
 if (!(await document.fonts.load('bold 100px "QM Kai"', '店')).length) console.error('the sign font did not load');
 if (q.has('tour')) await import('./tour.js');
+else if (q.has('cinema')) await import('./cinema.js');
 else if (q.has('seg') || q.has('film')) await single(q.get('seg') || 'bridge', q.get('film'));
 else await import('./scroll.js');
 
