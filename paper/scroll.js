@@ -6,6 +6,7 @@ import { fitShadow, PRINTS } from './lib/paperkit-3d.js';
 import { strolls } from './stroll.js';
 import { C } from './pieces.js';
 import { ui } from './ui.js';
+import { compare } from './compare.js';
 import { kit, full, toPainting, TURN, LIGHT, LENS, loadSegment, groundTiles, beyond, disposeObject } from './kit.js';
 
 const IDS = ['city', 'gate', 'street', 'inn', 'bridge', 'wharf', 'village', 'country'];   // left to right
@@ -52,15 +53,21 @@ const pitchAt = (X, o) => lim(viewAt(X).pitch + o.pitch, lowest(o.zoom), 60);
 // kept, so it comes back past such a stretch
 const LEFT = [[1500, -7], [2500, -20], [12000, -20], [12700, -7], [13700, -7], [14400, -20]];
 const yawAt = (X, o) => Math.max(o.yaw, along(LEFT, X));
-/** how far up or down the picture may be moved: most of what zooming in has cut off (all of it shows bare ground) */
-const maxUp = (X, zoom) => { const v = viewAt(X); return Math.min(9, 0.7 * Math.max(0, 1 - zoom) * v.dist * Math.tan(P.fov / 2 * rad) / Math.sin(v.pitch * rad)); };
-/** what the camera looks at: the path, moved by `up` but never off the painting */
+// how far up the painting the view's centre may go (painting Y, 0 = top) and how far down
+// NEARTREE: close in (zoom under 0.6), where the far side stops instead, short of the crowns the camera would pass through
+const FAR = 150, NEARBY = 1250, NEARTREE = [[1600, 370], [2300, FAR], [19900, FAR], [20500, 450], [21200, 450], [21800, FAR], [26600, FAR], [27000, 250], [27300, 250], [27700, FAR]];
+/** [lowest, highest] `up` at X */
+const upRange = (X, zoom) => {
+  const [tx, tz] = full(X, yAt(X)), a = viewAt(X).yaw * rad, y = toPainting(tx, tz)[1];
+  const per = toPainting(tx - Math.sin(a), tz - Math.cos(a))[1] - y;   // < 0
+  const far = FAR + (along(NEARTREE, X) - FAR) * lim((0.6 - zoom) / 0.2, 0, 1);
+  return [Math.min(0, (NEARBY - y) / per), Math.max(0, (far - y) / per)];
+};
+const upAt = (X, o) => lim(o.up, ...upRange(X, o.zoom));   // the reader's `up` is kept, as the turn is
+/** what the camera looks at: the path, moved by `up` */
 const spot = (X, o) => {
-  const [tx, tz] = full(X, yAt(X)), up = lim(o.up, -maxUp(X, o.zoom), maxUp(X, o.zoom));
-  if (!up) return [tx, tz];
-  const a = viewAt(X).yaw * rad, fx = -Math.sin(a), fz = -Math.cos(a), y = toPainting(tx, tz)[1], per = toPainting(tx + fx, tz + fz)[1] - y;   // per < 0
-  const u = lim(up, (1250 - y) / per, (150 - y) / per);
-  return [tx + fx * u, tz + fz * u];
+  const [tx, tz] = full(X, yAt(X)), u = upAt(X, o), a = viewAt(X).yaw * rad;
+  return [tx - Math.sin(a) * u, tz - Math.cos(a) * u];
 };
 const eye = (X, v, o = HOME) => {
   const [tx, tz] = spot(X, o), { dist, yaw } = viewAt(X), pitch = pitchAt(X, o), a = (yaw + yawAt(X, o)) * rad, flat = Math.cos(pitch * rad) * dist * o.zoom;
@@ -79,13 +86,22 @@ const lens = (c, zoom, steep) => {
 /** the key light's shadow follows what is looked at */
 const light = (c) => { if (Math.hypot(c.target.x - lit.x, c.target.z - lit.z) > 2) { lit.x = c.target.x; lit.z = c.target.z; fitShadow(c.lights, c.target); } };
 let walking = null;          // 漫步 (walk.js), loaded when first asked for; it takes the camera while it is on
+// click to focus: `picked` is where the lens was asked to focus (null: it follows the target). It eases there, or back,
+// from `from` in half a second; `shown` is where it is
+let picked = null, eased = 1, post;
+const shown = new H.THREE.Vector3(), from = new H.THREE.Vector3(), follow = new H.THREE.Vector3();
+const focusOn = (p) => { if (!p && !picked) return; from.copy(shown); picked = p; eased = 0; };
 H.setCameraController((t, dt, c) => {
+  post = c.post; post.grade.uniforms.uFocusW.value = c.target;   // haze and light falloff stay with the view, not the focus
   if (walking?.camera(c, dt)) return light(c);
   const k = 1 - Math.exp(-dt * 5);
   x += (goal - x) * k;
   for (const i in view) view[i] = Math.abs(own[i] - view[i]) < TINY[i] ? own[i] : view[i] + (own[i] - view[i]) * k;
   const [tx, tz] = spot(x, view);
-  c.target.set(tx, 2.6, tz); eye(x, c.camera.position, view); c.camera.lookAt(c.target); c.setFocus(tx, 2.6, tz + 0.6);
+  c.target.set(tx, 2.6, tz); eye(x, c.camera.position, view); c.camera.lookAt(c.target);
+  follow.set(tx, 2.6, tz + 0.6); shown.copy(picked || follow);
+  if (eased < 1) { eased = Math.min(1, eased + dt / 0.5); shown.lerpVectors(from, picked || follow, eased * eased * (3 - 2 * eased)); H.touch(); }   // the harness does not see the lens move
+  c.setFocus(shown.x, shown.y, shown.z);
   lens(c, view.zoom, Math.tan(pitchAt(x, view) * rad) / Math.tan(viewAt(x).pitch * rad));
   light(c);
 });
@@ -178,7 +194,8 @@ function pose(s) {
   }
 }
 function fold(f) { folded = !!f; H.sound.unlock(); for (const s of S) if (s.state === 'in') pose(s); show(folded); }
-const show = ui([['滚轮 / 拖动', '沿画卷前行（滚轮向下、向右拖：进城；反向：出城）；放大后上下拖可看高处低处'],
+const show = ui([['滚轮 / 拖动', '沿画卷前行（滚轮向下、向右拖：进城；反向：出城）；上下拖看后排或前排，不用放大'],
+  ['对焦', '单击画面，点哪里哪里清楚；再拖动画面后恢复自动对焦'],
   ['缩放', 'Ctrl / Cmd + 滚轮，或在触控板、触屏上双指捏合'], ['转动视角', '右键拖动，或 Shift + 左键拖动：左右转、上下俯仰；触屏：双指旋转、双指上下滑'],
   ['复位', '双击画面，或右上角「复位」（停在原处）'], ['← →', '走一小段'], ['PageUp / PageDown', '走一大段'],
   ['Home / End', '回到郊外卷首 / 直达城内'], ['底部地名', '直达该段'], ['右上角「折叠」', '收起或立起整卷']], fold, H);
@@ -220,18 +237,22 @@ H.onStep(() => {
 });
 
 // ---- input ------------------------------------------------------------------------------------------------------------
-const go = (X) => { goal = clampX(X); if (Math.abs(goal - x) > 4000) x = goal - Math.sign(goal - x) * 900; };   // a long jump lands near and glides in
+const go = (X) => { focusOn(null); goal = clampX(X); if (Math.abs(goal - x) > 4000) x = goal - Math.sign(goal - x) * 900; };   // a long jump lands near and glides in
 const el = H.renderer.domElement;
 const perPx = () => 33 * 2 * viewAt(x).dist * view.zoom * Math.tan(P.fov / 2 * rad) / el.clientHeight;   // painting px per screen px at the target
 const reset = document.createElement('button');
 reset.type = 'button'; reset.className = 'qm-reset'; reset.textContent = '复位'; reset.hidden = true;
 const panel = document.querySelector('.qm-panel');   // ui.js makes none on a capture, the tour or a film
 panel?.querySelector('.qm-link').before(reset);
+// 对比: the original painting beside the model (compare.js); while it is on the view is not turned
+const comparing = panel ? compare({ H, row: panel.querySelector('.qm-row'), turn: () => aim({}) }) : null;
 /** a new goal for the reader's view (missing keys stay), inside the limits */
 function aim(v) {
   Object.assign(own, v);
   const base = viewAt(x).pitch;
-  own.zoom = lim(own.zoom, 0.4, 1.3); own.yaw = lim(own.yaw, v && 'yaw' in v ? along(LEFT, x) : -20, 20); own.pitch = lim(own.pitch, 30 - base, 60 - base); own.up = lim(own.up, -maxUp(x, own.zoom), maxUp(x, own.zoom));
+  own.zoom = lim(own.zoom, 0.4, 1.3); own.yaw = lim(own.yaw, v && 'yaw' in v ? along(LEFT, x) : -20, 20); own.pitch = lim(own.pitch, 30 - base, 60 - base);
+  if (v && 'up' in v) own.up = upAt(x, own);
+  if (comparing?.on) own.yaw = own.pitch = 0;
   reset.hidden = Object.keys(HOME).every((i) => own[i] === HOME[i]);
 }
 /** tilt by `dy` screen px from the pitch offset `from`; down raises the camera */
@@ -240,16 +261,43 @@ const tilt = (from, dy) => {
   const base = viewAt(x).pitch, low = lowest(own.zoom) - base;
   aim({ pitch: lim(Math.max(from, low) + dy * 0.15, low, 60 - base) });
 };
-/** the ground follows the hand: along the painting, and (zoomed in) up and down the picture */
+/** the ground follows the hand: along the painting, and up and down the picture */
 const haul = (dx, dy) => {
-  const k = perPx() / 33, d = yawAt(x, view) * rad, can = maxUp(x, own.zoom), a = dx * k, b = can ? dy * k / Math.sin(pitchAt(x, view) * rad) : 0;
+  focusOn(null);
+  const k = perPx() / 33, d = yawAt(x, view) * rad, a = dx * k, b = dy * k / Math.sin(pitchAt(x, view) * rad);
   goal = clampX(goal - (a * Math.cos(d) + b * Math.sin(d)) * 33);
-  if (can) aim({ up: own.up - a * Math.sin(d) + b * Math.cos(d) });
+  aim({ up: upAt(x, own) - a * Math.sin(d) + b * Math.cos(d) });
 };
+/** 复位 and double click: the part's own view, the lens following it again */
+const home = () => { focusOn(null); aim(HOME); };
+
+// a still click: the lens focuses on what is under the pointer, the camera stays
+const ray = new H.THREE.Raycaster(), ground = new H.THREE.Plane(new H.THREE.Vector3(0, 1, 0), 0), ndc = new H.THREE.Vector2();
+const texel = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+texel.canvas.width = texel.canvas.height = 1;
+/** false where the ray went through a hole of a print */
+const solid = ({ object, face, uv }) => {
+  const m = [object.material].flat()[face.materialIndex] || object.material, t = m.alphaMap || m.map;
+  if (!m.visible) return false;
+  if (!(m.alphaTest > 0 || m.transparent) || !t?.image || !uv) return true;
+  t.updateMatrix();
+  const p = t.transformUv(uv.clone()), img = t.image;
+  texel.clearRect(0, 0, 1, 1); texel.drawImage(img, Math.min(img.width - 1, p.x * img.width | 0), Math.min(img.height - 1, p.y * img.height | 0), 1, 1, 0, 0, 1, 1);
+  return texel.getImageData(0, 0, 1, 1).data[m.alphaMap ? 1 : 3] / 255 > (m.alphaTest || 0.1);
+};
+function click(e) {
+  if (walking?.on || !post?.dof.visible || comparing?.covers(e.clientX)) return;   // no lens, or the flat painting is there
+  const r = el.getBoundingClientRect(), meshes = [];
+  ray.setFromCamera(ndc.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), H.camera);
+  H.scene.traverseVisible((o) => { if (o.isMesh) meshes.push(o); });
+  const hit = ray.intersectObjects(meshes, false).find(solid), p = hit ? hit.point : ray.ray.intersectPlane(ground, new H.THREE.Vector3());
+  if (p) focusOn(p);
+}
 el.style.touchAction = 'none';
 el.addEventListener('wheel', (e) => {                            // down / left swipe: on toward the city; with Ctrl/Cmd (and a pinch): zoom
   e.preventDefault(); const unit = e.deltaMode ? 16 : 1, k = unit * perPx();
   if (e.ctrlKey || e.metaKey) return aim({ zoom: own.zoom * Math.exp(lim(e.deltaY * unit, -25, 25) * 0.01) });
+  focusOn(null);
   goal = clampX(goal + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY) * k);
 }, { passive: false });
 const fingers = new Map(); let two = null, slid = [0, 0];       // slid: how far the last two presses moved (a double click is two still ones)
@@ -263,17 +311,20 @@ el.addEventListener('pointerdown', (e) => {
 });
 el.addEventListener('pointermove', (e) => {
   const f = fingers.get(e.pointerId); if (!f) return;
-  const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY; slid[1] += Math.abs(dx) + Math.abs(dy);
+  const dx = e.clientX - f.x, dy = e.clientY - f.y;
+  if (fingers.size === 1 && slid[1] < 6 && Math.hypot(dx, dy) < 6) return;   // a tap's jitter moves nothing (nothing is lost: f stays put)
+  f.x = e.clientX; f.y = e.clientY; slid[1] += Math.abs(dx) + Math.abs(dy);
   if (fingers.size === 2) {
     const now = pair(), twist = Math.atan2(Math.sin(now.a - two.a), Math.cos(now.a - two.a)) / rad;
     aim({ zoom: two.zoom * two.d / now.d, ...(past(twist, 4) && { yaw: two.yaw + past(twist, 4) }) }); tilt(two.pitch, past(now.y - two.y, 12));
   } else if (f.turn) { if (dx) aim({ yaw: yawAt(x, own) - dx * 0.15 }); tilt(own.pitch, dy); }
   else haul(dx, dy);
 });
+el.addEventListener('pointerup', (e) => { const f = fingers.get(e.pointerId); if (f && !f.turn && e.button === 0 && fingers.size === 1 && slid[1] < 6) click(e); });
 for (const up of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(up, (e) => { fingers.delete(e.pointerId); });
 el.addEventListener('contextmenu', (e) => e.preventDefault());
-el.addEventListener('dblclick', () => { if (Math.max(...slid) < 6) aim(HOME); });
-reset.onclick = () => { reset.blur(); aim(HOME); };
+el.addEventListener('dblclick', () => { if (Math.max(...slid) < 6) home(); });
+reset.onclick = () => { reset.blur(); home(); };
 addEventListener('keydown', (e) => {
   const step = { ArrowLeft: -500, ArrowRight: 500, PageDown: -2000, PageUp: 2000, Home: 1e9, End: -1e9 }[e.code];
   if (step === undefined || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -284,7 +335,7 @@ addEventListener('keydown', (e) => {
 const bar = document.createElement('nav');
 bar.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:2px;padding:4px 8px;border-radius:999px;background:rgba(244,234,208,0.78);font:15px "QM Kai",serif;z-index:10;white-space:nowrap;max-width:96vw;overflow-x:auto';
 const names = S.map((s, i) => {
-  const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => { b.blur(); H.sound.unlock(); go(PATH[i][0]); };
+  const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => { b.blur(); H.sound.unlock(); go(PATH[i][0]); aim({ up: 0 }); };   // a named place: its composed view
   b.style.cssText = 'border:0;background:none;color:#4a3d33;font:inherit;padding:3px 7px;border-radius:999px;cursor:pointer';
   bar.appendChild(b); return b;
 });
@@ -296,7 +347,7 @@ async function enter(dir, X) {
   walking ??= mode.walk({ H, S, PATH, bar, viewAt, lens, left: (X) => along(LEFT, X), K: (id) => S.find((s) => s.id === id)?.K,
     followX(X) { x = goal = clampX(X); }, unfold() { if (folded) fold(false); Object.assign(own, HOME); Object.assign(view, HOME); reset.hidden = true; },
     normal: () => ({ target: new H.THREE.Vector3(spot(x, view)[0], 2.6, spot(x, view)[1]), eye: eye(x, new H.THREE.Vector3(), view) }) });
-  shut(); walking.start(dir, X);
+  comparing?.off(); shut(); picked = null; eased = 1; walking.start(dir, X);
 }
 const stride = document.createElement('button'), menu = document.createElement('div');
 stride.type = 'button'; stride.className = 'qm-walk'; stride.textContent = '漫步'; stride.setAttribute('aria-expanded', false);
@@ -333,7 +384,8 @@ window.__scroll = {
   walkers: () => stroll.walkers(),
   go, snap(X) { x = goal = clampX(X); }, fold,
   look(v) { aim(v || HOME); Object.assign(view, own); },
-  get view() { return { yaw: yawAt(x, view), pitch: pitchAt(x, view) - viewAt(x).pitch, zoom: view.zoom, up: lim(view.up, -maxUp(x, view.zoom), maxUp(x, view.zoom)) }; },
+  get view() { return { yaw: yawAt(x, view), pitch: pitchAt(x, view) - viewAt(x).pitch, zoom: view.zoom, up: upAt(x, view) }; },
+  get focus() { return picked ? picked.toArray() : null; },
   get folded() { return folded; },
   get x() { return x; },
   get busy() { return !!job || S.some((s) => s.state === 'out' && away(s, goal) < LOAD); },

@@ -19,6 +19,7 @@ export function ui(rows, fold, H) {
   const show = (folded) => { b.textContent = folded ? '立起' : '折叠'; b.setAttribute('aria-pressed', folded); };
   if (['capture', 'tour', 'film'].some((k) => q.has(k))) return show;
   rows = [...rows, ['右上角「设置」', '收起或展开'], ['右上角「动作」', '起初关闭（画面静止），可改为部分或全部；电脑吃力时调回'], ['右上角「画质」', '自动 / 高 / 中 / 流畅，不够流畅时调低'], ['右上角「景深」', '远近虚化，开或关']];
+  if (!q.has('seg') && !q.has('film')) rows.push(['右上角「对比」', '左边原画、右边纸雕，拖动中间的线比较']);   // scroll.js has the button
   help.className = 'qm qm-help'; help.open = innerWidth > 600;   // a narrow screen starts with it closed
   help.innerHTML = `<summary>操作说明</summary><dl>${rows.map(([does, gets]) => `<dt>${does}</dt><dd>${gets}</dd>`).join('')}</dl>`;
   b.type = 'button'; b.className = 'qm-fold'; show(false);

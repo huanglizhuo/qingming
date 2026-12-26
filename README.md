@@ -13,6 +13,7 @@
 - **全卷：** 从郊野、柳林村口、汴河码头、虹桥、脚店河湾、城外街市、城门，一路到城内。画里的位置就是纸片站立的位置。
 - **漫步：** 镜头沿着画中的路自动前行，也可以自己控制，进城、出城两个方向都行。
 - **折叠：** 一键把整卷收回成平铺的画，再重新立起。
+- **对比：** 左边是原画，右边是纸雕，拖动中间的线比较同一处；平移、缩放时两边一起动。
 - **影片：** [25 个镜头、近 3 分钟的运镜影片](https://huanglizhuo.github.io/qingming/?cinema)，由浏览器实时渲染，比较吃显卡。
 
 动作默认关闭，动作、画质和景深都可以在右上角调整；想看人物、动物和船动起来，把动作调成“部分”或“全部”；不够流畅时，把画质调到“流畅”。
@@ -20,6 +21,8 @@
 | 操作 | 效果 |
 |---|---|
 | 滚轮 / 左键拖动 | 沿画卷移动 |
+| 上下拖动 | 看后排或前排，不用放大 |
+| 单击 | 对焦到点击处 |
 | Ctrl / Cmd + 滚轮，或双指捏合 | 缩放 |
 | 右键拖动 | 转动视角 |
 | 双击 | 视角复位 |
@@ -47,7 +50,7 @@ python3 -m http.server 8123 --bind 127.0.0.1 --directory paper
 
 ## 素材来源
 
-- **原画：** 北宋张择端《清明上河图》，故宫博物院藏。底图根据[故宫博物院](https://www.dpm.org.cn/)公开的高清图像处理而成，图像权利归原机构所有。
+- **原画：** 北宋张择端《清明上河图》，故宫博物院藏。[故宫博物院](https://www.dpm.org.cn/)公开了高清图像：`paper/assets/ground/` 的底图由它处理而成，`paper/assets/original/` 是它的分块图（未裁掉内容、未修图，仅重新编码）。图像权利归故宫博物院所有，使用请遵守其[网站条款](https://www.dpm.org.cn/bottom/privacy/254.html)。
 - **招牌字体：** [寒蝉正楷体](https://github.com/Warren2060/Chillkai)，SIL OFL 1.1 许可，见 [`paper/assets/fonts/OFL.txt`](paper/assets/fonts/OFL.txt)。
 - **纸艺工具库：** 来自 [papercraft](https://github.com/xikhar/papercraft)，MIT 许可，见 [`paper/lib/LICENSE`](paper/lib/LICENSE)，部分代码有改动。
 

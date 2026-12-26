@@ -27,9 +27,22 @@
   /* the buttons that do something, outlined; 漫步: the three ways in open under it */
   .qm .qm-row button, .qm .qm-reset, .qm .qm-walking button { border: 1px solid rgba(74,61,51,0.35); padding: 4px 16px; }
   .qm-row { gap: 8px !important; }
+  .qm-reset { margin-left: auto; }
   .qm-panel > .qm-menu { flex-direction: column; align-items: stretch; padding: 4px; border-radius: 16px; background: rgba(74,61,51,0.08); }
   .qm-link { gap: 6px !important; color: inherit; text-decoration: none; }
   body.walking .qm-row, body.walking .qm-menu, body.walking .qm-reset { display: none !important; }
+  /* 对比 (compare.js): the painting over the canvas, clipped at the divider; a pale paper line with a round handle, under the sheets */
+  .qm-original { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+  .qm-original > div { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .qm-original img { position: absolute; top: 0; max-width: none; }
+  .qm-original small { position: absolute; left: 12px; bottom: 58px; padding: 1px 8px; border-radius: 8px; font: 13px/1.5 "QM Kai", serif; color: #4a3d33; background: rgba(244,234,208,0.85); white-space: nowrap; }
+  .qm-split { --knob: 50%; position: fixed; top: 0; bottom: 0; width: 44px; z-index: 8; cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; outline: none; font: 15px/1.5 "QM Kai", serif; color: #4a3d33; }
+  .qm-split i { position: absolute; top: 0; bottom: 0; width: 2px; background: #f4ead0; box-shadow: 0 0 5px rgba(60,40,20,0.55); }
+  .qm-split b { position: absolute; left: 0; top: calc(var(--knob) - 22px); width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; border: 2px solid #a33a24; background: #f4ead0; color: #a33a24; font: 12px/40px sans-serif; letter-spacing: 3px; text-indent: 3px; text-align: center; box-shadow: 0 3px 6px rgba(60,40,20,0.35); }
+  .qm-split:focus-visible b { outline: 3px solid #4a3d33; outline-offset: 2px; }
+  .qm-split span { position: absolute; top: calc(var(--knob) - 58px); padding: 1px 8px; border-radius: 8px; background: rgba(244,234,208,0.9); white-space: nowrap; }
+  .qm-split span[hidden] { display: none; }
+  @media (max-width: 600px) { .qm-split { --knob: 70%; } }   /* under the open 设置 sheet, which is tall here */
   /* a tap leaves no blue box; the keyboard keeps the browser's focus ring */
   button, summary, a { -webkit-tap-highlight-color: transparent; }
   /* the loading notice (bottom of this page, then scroll.js): bottom right, above the position bar where they would meet,
