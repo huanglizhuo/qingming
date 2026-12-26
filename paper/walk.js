@@ -133,8 +133,8 @@ export function walk(api) {
 
   // ---- entry, exit, input ---------------------------------------------------------------------------------------------
   const el = H.renderer.domElement, box = document.createElement('div');
-  box.className = 'qm qm-walking';
-  const help = document.querySelector('details.qm'); let helped = false;
+  box.className = 'qm-walking';
+  const help = document.querySelector('details.qm-help'), panel = document.querySelector('.qm-panel'); let helped = false, shown = true;
   box.innerHTML = '<button type="button" data-do="auto" aria-pressed="false">自动前行</button><button type="button" data-do="stop">退出漫步</button>';
   const autoButton = box.firstChild;
   box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; b.blur(); H.sound.unlock(); if (b.dataset.do === 'stop') stop(); else setAuto(!auto); };
@@ -144,7 +144,7 @@ export function walk(api) {
   const rows = [...(matchMedia('(pointer: coarse)').matches
     ? [['左下摇杆', '移动镜头；推得越远移得越快'], ['单指拖动', '稍稍转动视角'], ['双指捏合', '拉近拉远'], ['双击', '视角复原'], ['「自动前行」', '镜头沿路走到头；一碰摇杆就停，由你移动'], ['底部地名', '去那一段'], ['「退出漫步」', '回到画卷']]
     : [['方向键 / WASD', '移动镜头'], ['按住 Shift', '移得快'], ['空格', '开始或停止自动前行；一按方向键就由你移动'], ['拖动', '稍稍转动视角'], ['滚轮', '拉近拉远'], ['双击', '视角复原'], ['底部地名', '去那一段'], ['Esc', '退出漫步']]),
-  ['右上角「画质」', '自动 / 高 / 中 / 流畅，不够流畅时调低'], ['右上角「景深」', '远近虚化，开或关']].map(([does, gets]) => `<dt>${does}</dt><dd>${gets}</dd>`).join('');
+  ['右上角「设置」', '收起或展开'], ['右上角「画质」', '自动 / 高 / 中 / 流畅，不够流畅时调低'], ['右上角「景深」', '远近虚化，开或关']].map(([does, gets]) => `<dt>${does}</dt><dd>${gets}</dd>`).join('');
 
   // the touch stick (index.html shows it to coarse pointers only)
   const pad = document.createElement('div'), REACH = 44;   // screen px from the middle to full pace
@@ -166,14 +166,14 @@ export function walk(api) {
     px = lim(px ?? ENDS[dir], ENDS.out, ENDS.in);
     api.unfold(); on = true; if (help) { helped = help.open; help.open = false; } ready = false; mix = 1; keys.clear();
     Object.assign(user, { yaw: 0, pitch: 0, zoom: 1 });
-    place(px); document.body.append(box); document.body.classList.add('walking');
+    place(px); panel.querySelector('.qm-row').after(box); shown = panel.open; panel.open = true; document.body.classList.add('walking');   // the way out in sight
     api.followX(px); setAuto(true); H.touch();
     document.body.append(pad); if (list) list.innerHTML = rows;
   }
   function stop() {
     if (!on) return;
     on = false; if (!ready) mix = 1; release(); auto = false; pad.remove(); if (list) list.innerHTML = usual; api.followX(X());
-    box.remove(); if (help) help.open = helped; document.body.classList.remove('walking');
+    box.remove(); panel.open = shown; if (help) help.open = helped; document.body.classList.remove('walking');
     H.touch();
   }
 
@@ -182,7 +182,7 @@ export function walk(api) {
   const take = (type, fn, opts) => addEventListener(type, (e) => { if (on) fn(e); }, { capture: true, ...opts });
   take('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'Escape') { eat(e); stop(); } else if (e.code === 'Space') { eat(e); H.sound.unlock(); if (!e.repeat) setAuto(!auto); }
+    if (e.code === 'Escape') { eat(e); stop(); } else if (e.code === 'Space' && e.target.tagName !== 'SUMMARY') { eat(e); H.sound.unlock(); if (!e.repeat) setAuto(!auto); }
     else if (MOVE.test(e.code)) { eat(e); H.sound.unlock(); keys.add(e.code); }
     else if (['Home', 'End', 'PageUp', 'PageDown'].includes(e.code)) eat(e);
   });

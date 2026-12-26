@@ -199,8 +199,9 @@ const go = (X) => { goal = clampX(X); if (Math.abs(goal - x) > 4000) x = goal - 
 const el = H.renderer.domElement;
 const perPx = () => 33 * 2 * viewAt(x).dist * view.zoom * Math.tan(P.fov / 2 * rad) / el.clientHeight;   // painting px per screen px at the target
 const reset = document.createElement('button');
-reset.type = 'button'; reset.className = 'qm qm-reset'; reset.textContent = '复位'; reset.hidden = true;
-if (!['capture', 'tour', 'film'].some((k) => new URLSearchParams(location.search).has(k))) document.body.append(reset);
+reset.type = 'button'; reset.className = 'qm-reset'; reset.textContent = '复位'; reset.hidden = true;
+const panel = document.querySelector('.qm-panel');   // ui.js makes none on a capture, the tour or a film
+panel?.querySelector('.qm-link').before(reset);
 /** a new goal for the reader's view (missing keys stay), inside the limits */
 function aim(v) {
   Object.assign(own, v);
@@ -273,8 +274,8 @@ async function enter(dir, X) {
   shut(); walking.start(dir, X);
 }
 const stride = document.createElement('button'), menu = document.createElement('div');
-stride.type = 'button'; stride.className = 'qm qm-walk'; stride.textContent = '漫步'; stride.setAttribute('aria-expanded', false);
-menu.className = 'qm qm-menu'; menu.hidden = true; menu.setAttribute('role', 'group'); menu.setAttribute('aria-label', '漫步');
+stride.type = 'button'; stride.className = 'qm-walk'; stride.textContent = '漫步'; stride.setAttribute('aria-expanded', false);
+menu.className = 'qm-menu'; menu.hidden = true; menu.setAttribute('role', 'group'); menu.setAttribute('aria-label', '漫步');
 const shut = () => { menu.hidden = true; stride.setAttribute('aria-expanded', false); };
 addEventListener('pointerdown', (e) => { if (e.target !== stride && !menu.contains(e.target)) shut(); }, true);
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && !menu.hidden) { shut(); stride.focus(); } });
@@ -285,8 +286,9 @@ stride.onclick = (e) => {
 };
 [...menu.children].forEach((b, i) => { b.onclick = () => { b.blur(); H.sound.unlock(); shut(); enter(i === 1 ? 'out' : 'in', i === 2 ? x : undefined); }; });
 const asks = new URLSearchParams(location.search);
-if (!['capture', 'tour', 'film'].some((k) => asks.has(k))) {
-  document.body.append(stride, menu);
+if (panel) {
+  const row = panel.querySelector('.qm-row');
+  row.prepend(stride); row.after(menu);
   if (asks.has('stroll')) enter(asks.get('stroll'), asked || undefined);
 }
 let current = -1;

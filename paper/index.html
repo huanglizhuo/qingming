@@ -10,39 +10,34 @@
   @font-face { font-family: "QM Kai"; src: url(./assets/fonts/qm-kai.woff2) format("woff2"); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cdbf9f; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-  /* the controls of ui.js: matte paper like the position bar of scroll.js */
-  .qm { position: fixed; top: 12px; z-index: 10; font: 15px/1.5 "QM Kai", serif; color: #4a3d33; background: rgba(244,234,208,0.9); }
-  details.qm { left: 12px; max-width: calc(100vw - 120px); max-height: calc(100% - 80px); overflow: auto; padding: 6px 12px; border-radius: 10px; }
-  details.qm summary { cursor: pointer; }
-  details.qm dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 4px 0 2px; }
-  details.qm dt { color: #a33a24; }
-  details.qm dd { margin: 0; }
-  button.qm { right: 12px; border: 0; border-radius: 999px; padding: 6px 18px; font-size: 16px; cursor: pointer; }
-  button.qm[aria-pressed="true"] { background: #b8442c; color: #f7f0e2; }
-  /* 漫步: its button beside 折叠, the three ways in, and the mode's own two */
-  button.qm-walk { right: 100px; }
-  .qm-menu, .qm-walking { right: 12px; top: 100px; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 16px; }
-  .qm-menu { top: 56px; right: 100px; z-index: 11; background: #f4ead0; box-shadow: 0 3px 10px rgba(60,40,20,0.25); }
-  .qm-walking { top: 12px; flex-direction: row; }
-  .qm-menu[hidden] { display: none; }
+  /* the controls of ui.js: two folding sheets of matte paper like the position bar of scroll.js, 操作说明 left, 设置 right */
+  .qm { position: fixed; top: 12px; z-index: 10; max-height: calc(100% - 80px); overflow: auto; padding: 6px 12px; border-radius: 10px; font: 15px/1.5 "QM Kai", serif; color: #4a3d33; background: rgba(244,234,208,0.9); }
+  .qm summary { cursor: pointer; }
+  .qm-help { left: 12px; max-width: calc(100vw - 320px); }
+  .qm-help dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 4px 0 2px; }
+  .qm-help dt { color: #a33a24; }
+  .qm-help dd { margin: 0; }
+  .qm-panel { right: 12px; }
+  .qm-panel summary { text-align: right; }   /* the tab stays where it is when the sheet folds */
+  .qm-panel > :not(summary) { display: flex; justify-content: flex-end; align-items: center; gap: 2px; margin-top: 6px; white-space: nowrap; }
+  .qm-panel > [hidden] { display: none; }
+  .qm-group span { margin-right: 4px; color: #a33a24; }
+  .qm button { border: 0; border-radius: 999px; padding: 3px 10px; font: inherit; color: inherit; background: none; cursor: pointer; }
+  .qm button[aria-pressed="true"] { background: #b8442c; color: #f7f0e2; }
+  /* the buttons that do something, outlined; 漫步: the three ways in open under it */
+  .qm .qm-row button, .qm .qm-reset, .qm .qm-walking button { border: 1px solid rgba(74,61,51,0.35); padding: 4px 16px; }
+  .qm-row { gap: 8px !important; }
+  .qm-panel > .qm-menu { flex-direction: column; align-items: stretch; padding: 4px; border-radius: 16px; background: rgba(74,61,51,0.08); }
+  .qm-link { gap: 6px !important; color: inherit; text-decoration: none; }
+  body.walking .qm-row, body.walking .qm-menu, body.walking .qm-reset { display: none !important; }
   /* a tap leaves no blue box; the keyboard keeps the browser's focus ring */
-  button, summary { -webkit-tap-highlight-color: transparent; }
-  .qm-menu button, .qm-walking button { border: 0; border-radius: 999px; padding: 5px 14px; font: inherit; color: inherit; background: none; cursor: pointer; }
-  .qm-walking button[aria-pressed="true"] { background: #b8442c; color: #f7f0e2; }
-  body.walking button.qm, body.walking .qm-menu { display: none; }
+  button, summary, a { -webkit-tap-highlight-color: transparent; }
   /* the touch stick: a paper ring and its thumb piece, clear of the place names */
   .qm-stick { display: none; position: fixed; z-index: 10; left: calc(16px + env(safe-area-inset-left)); bottom: calc(70px + env(safe-area-inset-bottom)); width: 128px; height: 128px; border-radius: 50%; background: rgba(244,234,208,0.55); border: 2px solid rgba(74,61,51,0.4); box-sizing: border-box; box-shadow: 0 3px 8px rgba(60,40,20,0.25); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .qm-stick i { position: absolute; left: 34px; top: 34px; width: 56px; height: 56px; border-radius: 50%; background: #f4ead0; border: 2px solid #a33a24; box-sizing: border-box; box-shadow: 0 3px 6px rgba(60,40,20,0.35); }
   @media (pointer: coarse) { .qm-stick { display: block; } }
-  /* the switches: a column under 折叠, one row each; narrow: each a column, 画质 beside the other two */
-  .qm-side { position: fixed; top: 56px; right: 12px; z-index: 9; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
-  .qm-group { position: static; display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 12px; border-radius: 999px; white-space: nowrap; pointer-events: auto; }
-  .qm-group span { margin-right: 4px; color: #a33a24; }
-  .qm-group button { border: 0; border-radius: 999px; padding: 3px 10px; font: inherit; color: inherit; background: none; cursor: pointer; }
-  .qm-group button[aria-pressed="true"] { background: #b8442c; color: #f7f0e2; }
-  button.qm-reset { top: 188px; }
-  @media (min-width: 601px) { details.qm { max-width: calc(100vw - 320px); } }
-  @media (max-width: 600px) { .qm-side { display: grid; grid-template-areas: "quality motion" "quality dof"; grid-template-rows: auto 1fr; align-items: start; justify-items: end; } .qm-motion { grid-area: motion; } .qm-quality { grid-area: quality; } .qm-dof { grid-area: dof; } .qm-group { flex-direction: column; border-radius: 16px; padding: 4px 6px; } .qm-group span { margin: 0; } details.qm { max-width: calc(100vw - 210px); } details.qm dl { display: block; } details.qm dd { margin-bottom: 4px; } button.qm-reset { top: 280px; } body.walking details.qm[open] { top: 56px; } }
+  /* narrow: each switch a column, the help one too */
+  @media (max-width: 600px) { .qm-help { max-width: calc(100vw - 210px); } .qm-help dl { display: block; } .qm-help dd { margin-bottom: 4px; } .qm-panel > .qm-group, .qm-panel > .qm-walking { flex-direction: column; align-items: flex-end; } .qm-group span { margin: 0; } }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./" } }</script>
 </head>
