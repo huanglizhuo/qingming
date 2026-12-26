@@ -403,22 +403,25 @@ function* winehouseGate(K) {
   const stage = (base, top, dk, ...grid) => { const [A, B, Cc, D0] = [0, 1, 2, 3];
     return [[D0, Cc], [A, D0], [B, Cc], [A, B]].map(([i, j], n) => [rails(dk + n * 0.04, ...grid), [base[i], base[j], top[j], top[i]]]).concat([[rails(dk, ...grid), top]]); };
   const low = [[12888, 1000, 9.3], [13108, 1000, 9.3], [13252, 888, 9.3], [13032, 888, 9.3]];
-  const waist = [[12948, 924, 11.3], [13082, 924, 11.3], [13192, 840, 11.3], [13058, 840, 11.3]], crown = [[12898, 784, 14.6], [13128, 784, 14.6], [13262, 694, 14.6], [13032, 694, 14.6]];
+  const waist = [[12948, 924, 11.3], [13082, 924, 11.3], [13192, 840, 11.3], [13058, 840, 11.3]], crown = [[12898, 808, 14.6], [13128, 808, 14.6], [13262, 706, 14.6], [13032, 706, 14.6]];
   // the spires: each its own height and width, each a hair below the last so that neighbours lap over one another
-  const spire = (v, i) => lashedSpire(v, { h: 15 - i * 0.09, seed: 61 + i });
+  const spire = (v, i) => lashedSpire(v, { h: 14.6 - i * 0.02, seed: 61 + i });
   const spear = ([X, Y, X1, Y1]) => { const h = 14.6 + (Y - Y1) / 38;
     return [stick(X, Y, 14.6, X1, Y1, 5), stick(X + 16, Y, 14.6, X1, Y1, 3), stick((X + X1) / 2, (Y + Y1) / 2 + 2, (14.6 + h) / 2, (X + X1) / 2 + 24, (Y + Y1) / 2 - 2, 3)]; };
-  // seen this close to the lens a full-height tower swells: half the height above the eave, each point kept on its painted spot
-  const press = ([kind, v]) => [kind, v.map(([X, Y, h]) => [13075 + (X - 13075) * 0.82, Y, 9.3 + (h - 9.3) * 0.4])];
-  traced(K, [['mat', [[12950, 1040, 9.3], [13100, 1040, 9.3], [13235, 900, 9.3], [13252, 888, 9.3], [13032, 888, 9.3], [12888, 1000, 9.3]]],
-    ...stage(low, low.map(lift(2)), -0.1, [0.82, 1.15], 0.07, true), ...stage(waist, crown, -0.02, [1.15, 1.4], 0.1),
+  // seen this close to the lens a full-height tower swells: less height above the eave. The designs above are painted px (up the
+  // page = up); each point is moved so that it stands dead over its spot at eave level, or the tower would lean away
+  const over = (X, Y, h) => { const b = 33 * COT * (h - 9.3); return [X - Math.sin(TURN) * b, Y - Math.cos(TURN) * b, h]; };   // h up, plumb over the spot (X, Y) at eave level
+  const press = ([kind, v]) => [kind, v.map(([X, Y, h]) => over(13075 + (X - 13075) * 0.82, Y + 38 * (h - 9.3), 9.3 + (h - 9.3) * 0.7))];
+  const floor = ['mat', [[12950, 1040, 9.3], [13100, 1040, 9.3], [13235, 900, 9.3], [13252, 888, 9.3], [13032, 888, 9.3], [12888, 1000, 9.3]]];   // as wide as the awning's inner edge
+  traced(K, [floor, ...[...stage(low, low.map(lift(2)), -0.1, [0.82, 1.15], 0.07, true), ...stage(waist, crown, -0.02, [1.15, 1.4], 0.1),
     ...[[12914, 782, 616, 15], [12944, 778, 478, 24], [12998, 776, 420, 32], [13046, 774, 628, 14], [13084, 764, 470, 21], [13134, 750, 392, 34], [13180, 730, 590, 16], [13214, 722, 430, 25], [13250, 708, 630, 13]].flatMap(spire),
-    ...[[12974, 772, 384], [13038, 740, 330], [13108, 746, 368], [13166, 736, 312], [13232, 712, 424]].map(([X, Y, t], i) => stick(X, Y, 15.1, X + [-7, -3, -6, 2, 5][i], t, 5)),
-    ...low.slice(0, 3).map(([X, Y, h]) => stick(X, Y, h, X, Y - 120, 6)), ...crown.map(([X, Y, h]) => stick(X, Y, h, X, Y - 74, 5)),
-    ...[[12902, 800, 12838, 682], [12942, 796, 12896, 706], [13246, 712, 13322, 592], [13226, 752, 13296, 640]].flatMap(spear)].map(press), { height: 16 });
-  // the striped banner on its arm, right of the tower: traced, so it hangs where it is painted
+    ...[[12974, 772, 384], [13038, 740, 330], [13108, 746, 368], [13166, 736, 312], [13232, 712, 424]].map(([X, Y, t]) => stick(X, Y, 14.6, X, t, 5)),
+    ...low.slice(0, 3).map(([X, Y, h]) => stick(X, Y + 3, h, X, Y - 120, 6)), ...crown.map(([X, Y, h]) => stick(X, Y, h, X, Y - 74, 5)),
+    ...[[12902, 800, 12842, 682], [12942, 796, 12894, 706], [13246, 712, 13306, 594], [13226, 752, 13274, 662]].flatMap(spear)].map(press)], { height: 16 });
+  // the striped banner on its arm, lashed at the tower's back right corner, under its tall pole and reaching out right
   const flag = (P) => { const b = P.box, cx = (b.x0 + b.x1) / 2, cy = b.y0 + b.h / 2, dark = mix(C.ink, C.blue, 0.25); P.fill(mix(C.cream, C.straw, 0.3)); for (const i of [-0.4, 0, 0.4]) P.layer(rectAt(cx + i * b.w, b.y0, b.w * 0.19, b.h), dark); P.layer(rectAt(cx, cy - b.h * 0.14, b.w * 0.2, b.h * 0.34), mix(C.cream, C.straw, 0.3)); P.layer(rectAt(cx, b.y1 - 0.2, b.w, 0.2), INKWOOD); P.draw((g) => { g.fillStyle = C.ink; g.font = 'bold 100px "QM Kai"'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [ch, y] of [['新', 0.095], ['酒', -0.055]]) { g.save(); g.translate(cx, cy + y * b.h); g.scale(0.0065, -0.0065); g.fillText(ch, 0, 0); g.restore(); } }); };
-  traced(K, [['log', [[13232, 710, 8.3], [13480, 710, 8.3], [13480, 696, 8.7], [13232, 696, 8.7]]], [flag, [[13358, 880, 4], [13468, 880, 4], [13468, 720, 8.2], [13358, 720, 8.2]]]], { height: 9 });
+  const arm = (X, h) => over(X, 916, h);
+  traced(K, [['log', [arm(13204, 12.3), arm(13480, 12.3), arm(13480, 12.7), arm(13204, 12.7)]], [flag, [arm(13358, 8.1), arm(13468, 8.1), arm(13468, 12.3), arm(13358, 12.3)]]], { height: 13 });
 }
 let PRINT;   // the page's sheet and a copy of the print before the river was laid on it
 

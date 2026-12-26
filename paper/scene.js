@@ -32,6 +32,7 @@ async function single(id, film) {
   for (const _ of s.build(K));                       // the page shown alone builds in one go
   if (film !== null) (s.film || defaultFilm)(H, K, film);
   H.start();
+  document.getElementById('qm-load')?.remove();   // built in one go: no progress to tell
   // the harness centres its shadow map near the world's origin: move it to the part (the bridge page keeps its own)
   if (!s.ground && !H.cameraController) fitShadow(H.lights, { x: target[0], y: 0, z: target[2] });
   if (film !== null) return;

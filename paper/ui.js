@@ -18,16 +18,16 @@ export function ui(rows, fold, H) {
   const q = new URLSearchParams(location.search), help = document.createElement('details'), b = document.createElement('button');
   const show = (folded) => { b.textContent = folded ? '立起' : '折叠'; b.setAttribute('aria-pressed', folded); };
   if (['capture', 'tour', 'film'].some((k) => q.has(k))) return show;
-  rows = [...rows, ['右上角「设置」', '收起或展开'], ['右上角「动作」', '关闭 / 部分 / 全部，电脑吃力时选部分或关闭'], ['右上角「画质」', '自动 / 高 / 中 / 流畅，不够流畅时调低'], ['右上角「景深」', '远近虚化，开或关']];
+  rows = [...rows, ['右上角「设置」', '收起或展开'], ['右上角「动作」', '起初关闭（画面静止），可改为部分或全部；电脑吃力时调回'], ['右上角「画质」', '自动 / 高 / 中 / 流畅，不够流畅时调低'], ['右上角「景深」', '远近虚化，开或关']];
   help.className = 'qm qm-help'; help.open = innerWidth > 600;   // a narrow screen starts with it closed
   help.innerHTML = `<summary>操作说明</summary><dl>${rows.map(([does, gets]) => `<dt>${does}</dt><dd>${gets}</dd>`).join('')}</dl>`;
   b.type = 'button'; b.className = 'qm-fold'; show(false);
   b.onclick = () => { b.blur(); fold(b.getAttribute('aria-pressed') !== 'true'); };   // blurred: the keys stay the page's
   const [m, press] = group('motion', '动作', ['关闭', '部分', '全部'], (i) => { set(i); try { localStorage.setItem('qm-motion', i); } catch { /* storage blocked */ } });
   const set = (v) => { H.setMotion(v); press(v); };
-  // the last choice; else everything moves, unless the reader asked the system for less motion
+  // the last choice; else nothing moves until the reader turns it on
   let kept = null; try { kept = localStorage.getItem('qm-motion'); } catch { /* storage blocked */ }
-  set(['0', '1', '2'].includes(kept) ? +kept : matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2);
+  set(['0', '1', '2'].includes(kept) ? +kept : 0);
   const panel = document.createElement('details'), row = document.createElement('div');
   panel.className = 'qm qm-panel'; panel.open = true; panel.innerHTML = '<summary>设置</summary>';   // open on every load
   row.className = 'qm-row'; row.append(b);

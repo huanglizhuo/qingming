@@ -93,10 +93,12 @@ H.setCameraController((t, dt, c) => {
 // ---- parts: fetch, ground, build in slices, dispose --------------------------------------------------------------------
 const away = (s, X) => Math.max(0, s.x[0] - X, X - s.x[1]);   // px from the view to the part
 let job = null;                                                // the one part being built
+const fetched = (s) => s.pre ||= loadSegment(s);               // art and people, asked for one part ahead
 
 async function begin(s) {
   s.state = 'fetching';
-  const t0 = performance.now(), data = await loadSegment(s).catch((e) => { console.error(e); return null; });
+  const t0 = performance.now(), data = await fetched(s).catch((e) => { console.error(e); return null; });
+  s.pre = null;
   if (!data) { s.state = 'failed'; job = null; return; }
   s.data = data; s.state = 'ground'; s.jobs = []; s.next = 0; s.hidden = []; s.stats = { t0, ms: 0, slices: 0, worst: 0, ground: 0, wall: 0 };
 }
@@ -181,16 +183,39 @@ const show = ui([['滚轮 / 拖动', '沿画卷前行（滚轮向下、向右拖
   ['复位', '双击画面，或右上角「复位」（停在原处）'], ['← →', '走一小段'], ['PageUp / PageDown', '走一大段'],
   ['Home / End', '回到郊外卷首 / 直达城内'], ['底部地名', '直达该段'], ['右上角「折叠」', '收起或立起整卷']], fold, H);
 
+// ---- the loading notice (index.html): the part being built and how far it is -----------------------------------------
+const note = document.getElementById('qm-load');
+if (note) note.dataset.live = 1;
+const due = () => S.filter((s) => s.state === 'out' && Math.min(away(s, x), away(s, goal)) < LOAD).sort((a, b) => away(a, goal) - away(b, goal));
+let said = '';
+function tell() {
+  if (!note) return;
+  if (!job && due().length) return;   // between two parts: the next one begins in the next step
+  let text = '', far = '';
+  const lost = !job && S.find((s) => s.state === 'failed' && Math.min(away(s, x), away(s, goal)) < SEEN);
+  if (job) {
+    text = `正在加载 ${job.name}…`;
+    far = job.state === 'fetching' ? '读取' : job.state === 'ground' ? '铺地' : job.gen ? '剪裁' : `印制 ${Math.floor(100 * job.next / (job.jobs?.length || 1))}%`;
+  } else if (lost) text = `${lost.name} 加载失败，请刷新页面`;
+  if (text + far === said) return;
+  said = text + far; note.hidden = !text;
+  if (note.firstChild.textContent !== text) note.firstChild.textContent = text;   // read out once a part, not each percent
+  note.lastChild.textContent = far;
+}
+
 H.onStep(() => {
   if (!job) {
-    const next = S.filter((s) => s.state === 'out' && Math.min(away(s, x), away(s, goal)) < LOAD).sort((a, b) => away(a, goal) - away(b, goal))[0];
+    const next = due()[0];
     if (next) { job = next; begin(next); }
   } else if ((job.state === 'ground' || job.state === 'building') && sliced !== frameNo) { sliced = frameNo; slice(job); H.touch(); }   // once a drawn frame: after a slow one the harness runs several steps
   for (const s of S) {
-    if (s.state !== 'in') continue;
-    if (Math.min(away(s, x), away(s, goal)) > DROP) drop(s);
+    if (Math.min(away(s, x), away(s, goal)) <= DROP) continue;
+    if (s.state === 'in') drop(s);
+    s.pre = null;   // asked for ahead, then left behind
   }
   const log = window.__papercraft?.flapEvents; if (log && log.length > 200) log.length = 0;   // an endless visit keeps no score
+  if (job && job.state !== 'fetching') { const after = due()[0]; if (after) fetched(after).catch(() => {}); }
+  tell();
   mark();
 });
 

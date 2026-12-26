@@ -167,7 +167,8 @@ export function paintedBoat(H, B, pr, { L = 22, beam = 5.6, h = 3.4, c = C.wood,
   const gearCard = (kind, scale) => { const [pts, materials] = stampGear(kind); const m = makeCard(pts, { materials, geomPts: pts, paper: H.paper, thickness: 0.08, seed: 1 }); m.scale.set(scale, scale, 1); return m; };
   if (roofs.length) for (let i = 0; i < cargo; i++) {
     const rf = roofs[i % roofs.length], u = rf.x + rf.w * 0.8 * ((i * 0.618 + r() * 0.2) % 1 - 0.5);
-    stand(deck, gearCard(kinds[(i + seed) % kinds.length], 0.75 + r() * 0.3), u, rf.y - 0.12, rf.z + (i % 2 ? 0.35 : -0.3), 0.7, 1);
+    const j = Math.floor(i / roofs.length), own = Math.ceil(j / 2) * (j % 2 ? 1 : -1) * 0.06;   // each card its own plane: two in one flicker
+    stand(deck, gearCard(kinds[(i + seed) % kinds.length], 0.75 + r() * 0.3), u, rf.y - 0.12, rf.z + (i % 2 ? 0.35 : -0.3) + own, 0.7, 1);
   }
   for (let i = 0; i < poles; i++) {
     const len = L * (0.3 + r() * 0.25), u = (r() - 0.5) * (L - len), rf = roofs.find((q) => Math.abs(q.x - u) < q.w / 2), y = rf ? rf.y + 0.12 : 0.5 + i * 0.1;

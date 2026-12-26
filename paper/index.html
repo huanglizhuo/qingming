@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <style>
   /* every sign and label: 寒蝉正楷体, the characters in use only (tools/make_font.py) */
-  @font-face { font-family: "QM Kai"; src: url(./assets/fonts/qm-kai.woff2) format("woff2"); }
+  @font-face { font-family: "QM Kai"; src: url(./assets/fonts/qm-kai.woff2) format("woff2"); font-display: swap; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cdbf9f; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
   /* the controls of ui.js: two folding sheets of matte paper like the position bar of scroll.js, 操作说明 left, 设置 right */
@@ -32,6 +32,10 @@
   body.walking .qm-row, body.walking .qm-menu, body.walking .qm-reset { display: none !important; }
   /* a tap leaves no blue box; the keyboard keeps the browser's focus ring */
   button, summary, a { -webkit-tap-highlight-color: transparent; }
+  /* the loading notice (bottom of this page, then scroll.js): bottom right, above the position bar where they would meet,
+     under the sheets */
+  #qm-load { position: fixed; right: 12px; bottom: 14px; z-index: 9; padding: 4px 12px; border-radius: 10px; font: 15px/1.5 "QM Kai", serif; color: #4a3d33; background: rgba(244,234,208,0.9); pointer-events: none; }
+  @media (max-width: 900px) { #qm-load { bottom: 52px; } }
   /* the touch stick: a paper ring and its thumb piece, clear of the place names */
   .qm-stick { display: none; position: fixed; z-index: 10; left: calc(16px + env(safe-area-inset-left)); bottom: calc(70px + env(safe-area-inset-bottom)); width: 128px; height: 128px; border-radius: 50%; background: rgba(244,234,208,0.55); border: 2px solid rgba(74,61,51,0.4); box-sizing: border-box; box-shadow: 0 3px 8px rgba(60,40,20,0.25); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .qm-stick i { position: absolute; left: 34px; top: 34px; width: 56px; height: 56px; border-radius: 50%; background: #f4ead0; border: 2px solid #a33a24; box-sizing: border-box; box-shadow: 0 3px 6px rgba(60,40,20,0.35); }
@@ -40,6 +44,26 @@
   @media (max-width: 600px) { .qm-help { max-width: calc(100vw - 210px); } .qm-help dl { display: block; } .qm-help dd { margin-bottom: 4px; } .qm-panel > .qm-group, .qm-panel > .qm-walking { flex-direction: column; align-items: flex-end; } .qm-group span { margin: 0; } }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./" } }</script>
+<!-- the sign font and three.js, asked for at once (after the import map). Not the page's own modules: preloaded, they
+     arrive ahead of the first part's art, and the first picture comes later -->
+<link rel="preload" href="./assets/fonts/qm-kai.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
 </head>
-<body><script type="module" src="./scene.js"></script></body>
+<body>
+<div id="qm-load" role="status" aria-live="polite"><span>正在加载…</span> <span aria-hidden="true"></span></div>
+<script>
+  // before the modules are here: no notice on a film or a capture, the first part's files at once, and no waiting for ever
+  (() => {
+    const note = document.getElementById('qm-load');
+    if (/[?&](capture|tour|film|cinema)\b/.test(location.search)) return note.remove();
+    if (!location.search) for (const [href, as] of [['./assets/ground/country.jpg', 'image'], ['./assets/people/country.json', 'fetch']]) {
+      document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as, href, crossOrigin: as === 'fetch' ? 'anonymous' : null }));
+    }
+    const fail = () => { if (!note.dataset.live) note.firstChild.textContent = '加载失败，请刷新页面'; };
+    addEventListener('error', fail, true); addEventListener('unhandledrejection', fail);
+  })();
+</script>
+<script type="module" src="./scene.js"></script>
+</body>
 </html>

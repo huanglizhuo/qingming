@@ -8,6 +8,7 @@ const STEPS = [
   { ratio: 1, dof: false, taps: 0.6, samples: 2, map: 0.5, every: 2 },        // 流畅
 ];
 const WARMUP = 6000, FIRST = 3000, SETTLE = 1500, WINDOW = 3000, SLOW = 22, GAIN = 0.9;     // ms; SLOW: median frame; GAIN: mean after / before
+const RUN = 10;                                                               // frames drawn one after another before they count
 const BUSY = 40;                                                              // SLOW while parts are built: they take their time of each frame
 
 const kept = (k) => { try { return localStorage.getItem(k); } catch { return null; /* storage blocked */ } };
@@ -75,17 +76,23 @@ export function quality(H, group) {
     // next window with building in it: no gain, and it is taken back, with no more steps while building (quiet ones go on)
     let frames = [], total = 0, last = 0, after = WARMUP, tried = null, done = false, built = false, shown = false;
     let old = null, held = false;                        // old: mean before a step taken while building
+    let drawn = 0, ran = false, run = [];                // with motion off or in part the harness leaves frames out
     (function watch(t) {
       requestAnimationFrame(watch);
       const d = t - last; last = t;
+      const drew = P.draws > drawn, next = drew && ran; drawn = P.draws; ran = drew;   // next: a drawn frame after a drawn one
       if (choice !== 'auto') tried = old = null;
       // the first seconds count from the first picture: a loading page is not a slow one
       if (!shown && (shown = !window.__scroll || window.__scroll.state().some((s) => s.endsWith(':in')))) after = Math.max(after, t + FIRST);
       const busy = !!window.__scroll?.busy;
       if (busy !== built) { built = busy; frames = []; total = 0; old = null; }  // a window is all building or none
-      // not while hidden, nor in the motion modes that draw fewer frames on purpose
-      if (choice !== 'auto' || done || fixed || document.hidden || H.motion < 2 || !shown || !(d < 1000) || t < after) { frames = []; total = 0; return; }
-      frames.push(d); total += d;
+      // not while hidden
+      if (choice !== 'auto' || done || fixed || document.hidden || !shown || !(d < 1000) || t < after) { frames = []; total = 0; run = []; return; }
+      // only runs of drawn frames: a still picture, and the frames left out on purpose, say nothing about this computer
+      if (!next) { run = []; return; }
+      run.push(d);
+      if (run.length < RUN) return;
+      for (const ms of run.length === RUN ? run : [d]) { frames.push(ms); total += ms; }
       if (total < WINDOW) return;
       const median = frames.sort((a, b) => a - b)[frames.length >> 1], mean = total / frames.length;
       frames = []; total = 0;
